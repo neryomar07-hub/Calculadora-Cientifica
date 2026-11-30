@@ -211,6 +211,13 @@ select { font-family: var(--font-ui); }
 }
 .tools button[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); }
 .closeHist { display: none; }
+.sh { display: none; }
+@media (max-width: 480px) {
+  .lg { display: none; }
+  .sh { display: inline; }
+  .tabs button { padding: 6px 7px; }
+  .tools button { padding: 7px 10px; }
+}
 @media (max-width: 700px), (max-height: 560px) {
   body { padding: 8px max(8px, env(safe-area-inset-right, 0px)) 8px max(8px, env(safe-area-inset-left, 0px)); }
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
@@ -259,14 +266,14 @@ select { font-family: var(--font-ui); }
   <main class="calc" id="calc">
     <div class="top">
       <div class="tabs" role="tablist" aria-label="Modo">
-        <button role="tab" data-tab="calc" id="tab-calc">Calcular</button>
-        <button role="tab" data-tab="stats" id="tab-stats">Estadística</button>
-        <button role="tab" data-tab="eq" id="tab-eq">Ecuaciones</button>
-        <button role="tab" data-tab="base" id="tab-base">Base-N</button>
+        <button role="tab" data-tab="calc" id="tab-calc" aria-label="Calcular"><span class="lg">Calcular</span><span class="sh">Calc.</span></button>
+        <button role="tab" data-tab="stats" id="tab-stats" aria-label="Estadística"><span class="lg">Estadística</span><span class="sh">Estad.</span></button>
+        <button role="tab" data-tab="eq" id="tab-eq" aria-label="Ecuaciones"><span class="lg">Ecuaciones</span><span class="sh">Ecuac.</span></button>
+        <button role="tab" data-tab="base" id="tab-base" aria-label="Base-N"><span class="lg">Base-N</span><span class="sh">Base</span></button>
       </div>
       <div class="tools">
         <button type="button" id="btnSet" aria-expanded="false">Ajustes</button>
-        <button type="button" id="btnHist" aria-expanded="false">Historial</button>
+        <button type="button" id="btnHist" aria-expanded="false" aria-label="Historial"><span class="lg">Historial</span><span class="sh">Hist.</span></button>
       </div>
       <div class="settings">
         <div class="grp"><span class="lbl">Ángulo</span>
