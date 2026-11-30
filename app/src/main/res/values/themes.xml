@@ -1,7 +1,8 @@
 <resources>
-    <style name="Theme.Calculadora" parent="android:Theme.DeviceDefault.DayNight.NoActionBar">
+    <!-- Tema claro; values-night/themes.xml define el oscuro. Válido desde Android 8 (minSdk 26). -->
+    <style name="Theme.Calculadora" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/fondo</item>
-        <item name="android:statusBarColor">@color/fondo</item>
-        <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

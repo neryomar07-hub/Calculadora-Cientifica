@@ -203,12 +203,53 @@ select { font-family: var(--font-ui); }
 @media (orientation: portrait) {
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(120px, 24vh); }
 }
-@media (max-width: 640px) {
-  html, body { height: auto; }
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
-  .pads { grid-template-columns: minmax(0, 1fr); }
-  .sci, .num { grid-template-rows: none; grid-auto-rows: 52px; }
-  .tape { max-height: 60vh; }
+/* ---------- Pantallas compactas: teléfonos (vertical u horizontal) y ventanas pequeñas ---------- */
+.tools { display: none; gap: 6px; }
+.tools button {
+  appearance: none; border: 0; cursor: pointer; background: var(--key-fn); color: var(--key-ink);
+  font-size: 14px; font-weight: 500; padding: 7px 12px; border-radius: 10px;
+}
+.tools button[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); }
+.closeHist { display: none; }
+@media (max-width: 700px), (max-height: 560px) {
+  body { padding: 8px max(8px, env(safe-area-inset-right, 0px)) 8px max(8px, env(safe-area-inset-left, 0px)); }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .calc { padding: 8px; gap: 8px; border-radius: 16px; }
+  .top { flex-wrap: wrap; gap: 6px; }
+  .tabs { overflow-x: auto; scrollbar-width: none; flex: 1 1 0; min-width: 0; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { padding: 6px 9px; font-size: 13px; white-space: nowrap; }
+  .tools { display: flex; flex: none; }
+  .settings { display: none; }
+  .calc.show-set .settings { display: flex; flex-basis: 100%; gap: 6px 12px; }
+  .seg button { padding: 6px 9px; }
+  .lcd { padding: 6px 12px 8px; border-radius: 10px; }
+  .expr { font-size: 15px; }
+  .out { font-size: clamp(26px, 8vw, 40px); }
+  .out.preview { font-size: clamp(20px, 6vw, 30px); }
+  .out.err { font-size: 16px; }
+  .k { border-radius: 10px; font-size: 18px; }
+  .k.fn { font-size: 14px; }
+  .k .alt { font-size: 9px; }
+  .k.op, .k.eq { font-size: 22px; }
+  .sci, .num { gap: 5px; }
+  .sci { grid-template-rows: repeat(5, minmax(30px, 1fr)); }
+  .num { grid-template-rows: repeat(4, minmax(34px, 1fr)); }
+  .pads { gap: 8px; }
+  .tape {
+    position: fixed; z-index: 20; left: 8px; right: 8px; bottom: 8px; max-height: 75%;
+    box-shadow: 0 8px 30px rgba(0,0,0,.25); display: none;
+  }
+  .tape.open { display: flex; }
+  .closeHist { display: inline-block; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .pads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 5fr) minmax(0, 4fr); }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .flags { display: none; }
+  .k .alt { display: none; }
+  .calc.second .k .main, .k.shift .main { color: var(--op); }
 }
 @media (prefers-reduced-motion: reduce) { .k { transition: none; } }
 </style>
@@ -222,6 +263,10 @@ select { font-family: var(--font-ui); }
         <button role="tab" data-tab="stats" id="tab-stats">Estadística</button>
         <button role="tab" data-tab="eq" id="tab-eq">Ecuaciones</button>
         <button role="tab" data-tab="base" id="tab-base">Base-N</button>
+      </div>
+      <div class="tools">
+        <button type="button" id="btnSet" aria-expanded="false">Ajustes</button>
+        <button type="button" id="btnHist" aria-expanded="false">Historial</button>
       </div>
       <div class="settings">
         <div class="grp"><span class="lbl">Ángulo</span>
@@ -288,7 +333,7 @@ select { font-family: var(--font-ui); }
   </main>
 
   <aside class="tape" aria-label="Historial">
-    <h2>Historial <button id="clearHist" type="button">Borrar</button></h2>
+    <h2>Historial <span><button id="clearHist" type="button">Borrar</button><button id="closeHist" class="closeHist" type="button">Cerrar</button></span></h2>
     <ul class="hist" id="hist"></ul>
   </aside>
 </div>
@@ -1080,6 +1125,19 @@ select { font-family: var(--font-ui); }
   $("decPlus").addEventListener("click", () => stepDec(1));
   document.querySelector(".tabs").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) setTab(b.dataset.tab); });
   $("clearHist").addEventListener("click", () => { state.history = []; renderHistory(); save(); });
+  // Diseño compacto: ajustes e historial se abren con botones
+  function toggleSettings(open) {
+    const on = open ?? !calcEl.classList.contains("show-set");
+    calcEl.classList.toggle("show-set", on); $("btnSet").setAttribute("aria-expanded", String(on));
+  }
+  function toggleHistory(open) {
+    const tape = document.querySelector(".tape"), on = open ?? !tape.classList.contains("open");
+    tape.classList.toggle("open", on); $("btnHist").setAttribute("aria-expanded", String(on));
+  }
+  $("btnSet").addEventListener("click", () => toggleSettings());
+  $("btnHist").addEventListener("click", () => toggleHistory());
+  $("closeHist").addEventListener("click", () => toggleHistory(false));
+  histEl.addEventListener("click", (ev) => { if (ev.target.closest("button")) toggleHistory(false); });
   $("statX").addEventListener("input", (e) => { state.stats.x = e.target.value; state.stats.sample = false; renderStats(); save(); });
   $("statY").addEventListener("input", (e) => { state.stats.y = e.target.value; state.stats.sample = false; renderStats(); save(); });
   $("eqType").addEventListener("change", (e) => { state.eq.type = e.target.value; buildEq(); save(); });
