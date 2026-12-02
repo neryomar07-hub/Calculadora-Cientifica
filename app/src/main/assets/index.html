@@ -119,6 +119,28 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 }
 .expr::-webkit-scrollbar, .out::-webkit-scrollbar { display: none; }
 .expr .ghost { color: var(--lcd-dim); }
+.expr { position: relative; cursor: text; }
+.expr .caret {
+  display: inline-block; width: 2px; height: 1.05em; margin: 0 -1px; vertical-align: -0.12em;
+  background: var(--lcd-ink); animation: blink 1s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .expr .caret { animation: none; } }
+[hidden] { display: none !important; }
+.pads { position: relative; }
+.chooser {
+  position: absolute; inset: -6px; z-index: 5; background: var(--body); border-radius: 14px; padding: 6px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.ch-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.ch-title { font-size: clamp(14px, 2vh, 20px); font-weight: 600; }
+.ch-head button {
+  appearance: none; border: 0; cursor: pointer; background: var(--key-fn); color: var(--key-ink);
+  font-size: 15px; font-weight: 500; padding: 8px 14px; border-radius: 10px;
+}
+.ch-grid { flex: 1; min-height: 0; display: grid; gap: 8px; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); grid-auto-rows: minmax(44px, 1fr); }
+.ch-grid .k .main { font-size: clamp(20px, 3.4vh, 34px); }
+.ch-grid .k .alt { font-family: var(--font-display); font-size: clamp(11px, 1.6vh, 16px); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .out {
   font-size: clamp(32px, 6.2vh, 68px); font-weight: 500; text-align: right; line-height: 1.15;
   white-space: nowrap; overflow-x: auto; scrollbar-width: none;
@@ -130,7 +152,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 /* ---------- Teclados ---------- */
 .pads { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 12px; }
 .sci, .num { display: grid; gap: clamp(6px, 1vh, 10px); min-height: 0; }
-.sci { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(44px, 1fr)); }
+.sci { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(40px, 1fr)); }
 .num { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(44px, 1fr)); }
 .k {
   appearance: none; border: 0; cursor: pointer;
@@ -240,7 +262,7 @@ select { font-family: var(--font-ui); }
   .k .alt { font-size: 9px; }
   .k.op, .k.eq { font-size: 22px; }
   .sci, .num { gap: 5px; }
-  .sci { grid-template-rows: repeat(5, minmax(30px, 1fr)); }
+  .sci { grid-template-rows: repeat(6, minmax(30px, 1fr)); }
   .num { grid-template-rows: repeat(4, minmax(34px, 1fr)); }
   .pads { gap: 8px; }
   .tape {
@@ -251,7 +273,7 @@ select { font-family: var(--font-ui); }
   .closeHist { display: inline-block; }
 }
 @media (max-width: 700px) and (orientation: portrait) {
-  .pads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 5fr) minmax(0, 4fr); }
+  .pads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 6fr) minmax(0, 4fr); }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   .flags { display: none; }
@@ -299,14 +321,33 @@ select { font-family: var(--font-ui); }
       <div class="pads">
         <div class="sci" id="padSci"></div>
         <div class="num" id="padNum"></div>
+        <div class="chooser" id="chooser" hidden>
+          <div class="ch-head"><span class="ch-title" id="chTitle"></span><button type="button" id="chCancel">Cancelar</button></div>
+          <div class="ch-grid" id="chGrid"></div>
+        </div>
       </div>
     </section>
 
     <section class="view panel" id="view-stats" role="tabpanel" hidden>
-      <h2>Estadística de 1 y 2 variables</h2>
+      <h2>Estadística y regresión</h2>
       <div class="field"><label for="statX">Datos X</label><textarea id="statX" rows="2" spellcheck="false" autocomplete="off"></textarea></div>
-      <div class="field"><label for="statY">Datos Y (opcional, para regresión lineal y = a + bx)</label><textarea id="statY" rows="2" spellcheck="false" autocomplete="off"></textarea></div>
-      <p class="note">Separa los valores con espacios, saltos de línea o punto y coma. Puedes usar punto o coma decimal (2.5 o 2,5).</p>
+      <div class="field"><label for="statY">Datos Y (opcional, para regresión)</label><textarea id="statY" rows="2" spellcheck="false" autocomplete="off"></textarea></div>
+      <div class="field"><label for="statF">Frecuencia de cada dato (opcional)</label><textarea id="statF" rows="1" spellcheck="false" autocomplete="off"></textarea></div>
+      <div class="coefs">
+        <div class="field"><label for="regType">Tipo de regresión</label>
+          <select id="regType">
+            <option value="lin">Lineal: y = a + bx</option>
+            <option value="log">Logarítmica: y = a + b·ln x</option>
+            <option value="exp">Exponencial: y = a·eᵇˣ</option>
+            <option value="pwr">Potencial: y = a·xᵇ</option>
+            <option value="inv">Inversa: y = a + b/x</option>
+            <option value="quad">Cuadrática: y = a + bx + cx²</option>
+          </select>
+        </div>
+        <div class="field"><label for="estX">Estimar ŷ para x =</label><input type="text" id="estX" spellcheck="false" autocomplete="off"></div>
+        <div class="field"><label for="estY">Estimar x̂ para y =</label><input type="text" id="estY" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <p class="note">Separa los valores con espacios, saltos de línea o punto y coma. Puedes usar punto o coma decimal (2.5 o 2,5). La frecuencia indica cuántas veces se repite cada dato.</p>
       <div class="results" id="statOut"></div>
     </section>
 
@@ -356,7 +397,8 @@ select { font-family: var(--font-ui); }
     angle: "DEG", fmt: { mode: "auto", dec: 2 },
     ans: 0, hasAns: false, mem: 0, justEval: false, view: "dec",
     history: [],
-    stats: { x: "", y: "" },
+    cursor: 0, vars: {}, fracMode: "mixed", pair: null, histIdx: -1, lastShown: "",
+    stats: { x: "", y: "", f: "", reg: "lin", ex: "", ey: "" },
     eq: { type: "q2", vals: {} },
     base: { v: "255", from: 10 },
   };
@@ -415,7 +457,7 @@ select { font-family: var(--font-ui); }
     }
     return Number(x.toPrecision(10));
   }
-  function toFrac(x) {
+  function fracParts(x) {
     if (!isFinite(x) || Number.isInteger(x)) return null;
     const neg = x < 0, ax = Math.abs(x);
     let h1 = 1, h0 = 0, k1 = 0, k0 = 1, b = ax;
@@ -428,7 +470,14 @@ select { font-family: var(--font-ui); }
       b = 1 / (b - a);
     }
     if (Math.abs(ax - h1 / k1) > 1e-9 * Math.max(1, ax)) return null;
-    return (neg ? MINUS : "") + h1 + "/" + k1;
+    return { neg, n: h1, d: k1 };
+  }
+  // Fracción al estilo Casio: 2⌟1⌟3 (mixta) o 7⌟3 (impropia, d/c)
+  function toFrac(x) {
+    const f = fracParts(x); if (!f) return null;
+    const sg = f.neg ? MINUS : "";
+    if (state.fracMode === "mixed" && f.n > f.d) { const w = Math.floor(f.n / f.d); return sg + w + "⌟" + (f.n - w * f.d) + "⌟" + f.d; }
+    return sg + f.n + "⌟" + f.d;
   }
   function toDMS(x) {
     if (!isFinite(x)) return null;
@@ -534,14 +583,26 @@ select { font-family: var(--font-ui); }
       return a + Math.floor(Math.random() * (b - a + 1));
     }),
     "Rnd": F(1, rnd),
+    "Pol": F(2, (x, y) => setPair(["r", "θ"], [Math.hypot(x, y), clean(fromRad(Math.atan2(y, x)))])),
+    "Rec": F(2, (r, t) => setPair(["x", "y"], [clean(r * Math.cos(toRad(t))), clean(r * Math.sin(toRad(t)))])),
   };
+  // Pol( y Rec( devuelven dos valores: se muestran juntos y, como en Casio, se guardan en E y F
+  function setPair(labels, values) {
+    evalInfo.pair = { labels, values };
+    if (!previewing) { state.vars.E = values[0]; state.vars.F = values[1]; }
+    return values[0];
+  }
   const CONSTS = {
     "π": () => Math.PI, "e": () => Math.E, "Ans": () => state.ans, "M": () => state.mem,
     "Ran#": () => Math.floor(Math.random() * 1000) / 1000,
   };
+  const VARS = ["A", "B", "C", "D", "E", "F", "X", "Y"];
+  for (const v of VARS) CONSTS[v] = () => Number(state.vars[v]) || 0;
+  let evalInfo = { frac: false, dms: false, pair: null }, previewing = false;
   const NAMES = [...Object.keys(FUNCS), ...Object.keys(CONSTS)].sort((a, b) => b.length - a.length);
   const OPS = [["ˣ√", "root"], ["mod", "mod"], ["⁻¹", "inv"], ["²", "sq"], ["³", "cube"], ["+", "+"], ["-", "-"], ["−", "-"],
-    ["*", "*"], ["×", "*"], ["/", "/"], ["÷", "/"], ["^", "^"], ["(", "("], [")", ")"], ["!", "!"], ["%", "%"], [",", ","], ["P", "P"], ["C", "C"]];
+    ["*", "*"], ["×", "*"], ["/", "/"], ["÷", "/"], ["^", "^"], ["(", "("], [")", ")"], ["!", "!"], ["%", "%"], [",", ","], ["nPr", "P"], ["nCr", "C"],
+    ["ᵈ", "dgD"], ["ʳ", "dgR"], ["ᵍ", "dgG"]];
 
   /* =================== Analizador léxico =================== */
   function lex(s) {
@@ -554,19 +615,46 @@ select { font-family: var(--font-ui); }
         let raw = s.slice(i, j);
         if ((raw.match(/\./g) || []).length > 1) err("Número con más de un punto decimal");
         if (raw === ".") err("Punto decimal sin número");
-        if (s[j] === "E") {
+        // EXP: 6.02ᴇ23 (también acepta la E de versiones anteriores)
+        if (s[j] === "ᴇ" || (s[j] === "E" && /^[−+-]?[0-9]/.test(s.slice(j + 1)))) {
           let k = j + 1; if (s[k] === "−" || s[k] === "-" || s[k] === "+") k++;
           let m = k; while (m < s.length && /[0-9]/.test(s[m])) m++;
           if (m === k) err("Falta el exponente después de EXP");
           raw += "e" + s.slice(j + 1, m).replace("−", "-"); j = m;
         }
+        // Fracción a⌟b o mixta a⌟b⌟c
+        if (s[j] === "⌟") {
+          if (/[.e]/.test(raw)) err("Las fracciones solo aceptan números enteros");
+          const parts = [raw];
+          while (s[j] === "⌟") {
+            let k = j + 1, m = k; while (m < s.length && /[0-9]/.test(s[m])) m++;
+            if (m === k) err("Falta un número después de ⌟");
+            parts.push(s.slice(k, m)); j = m;
+          }
+          if (parts.length > 3) err("Una fracción es entero⌟numerador⌟denominador como máximo");
+          const nums = parts.map(Number);
+          if (nums[nums.length - 1] === 0) err("El denominador de una fracción no puede ser 0");
+          evalInfo.frac = true;
+          t.push({ type: "num", v: parts.length === 2 ? nums[0] / nums[1] : nums[0] + nums[1] / nums[2] }); i = j; continue;
+        }
+        // Grados, minutos y segundos: 12°30′15″
+        if (s[j] === "°") {
+          let v = parseFloat(raw); j++;
+          const mm = /^(\d+(?:\.\d*)?)′/.exec(s.slice(j)); if (mm) { v += parseFloat(mm[1]) / 60; j += mm[0].length; }
+          const ss = /^(\d+(?:\.\d*)?)″/.exec(s.slice(j)); if (ss) { v += parseFloat(ss[1]) / 3600; j += ss[0].length; }
+          evalInfo.dms = true;
+          t.push({ type: "num", v }); i = j; continue;
+        }
+        if (s[j] === "′" || s[j] === "″") err("Escribe primero los grados: 12°30′15″");
         t.push({ type: "num", v: parseFloat(raw) }); i = j; continue;
       }
       const name = NAMES.find((n) => s.startsWith(n, i));
       if (name) { t.push({ type: FUNCS[name] ? "fn" : "const", v: name }); i += name.length; continue; }
       const op = OPS.find(([sym]) => s.startsWith(sym, i));
       if (op) { t.push({ type: "op", v: op[1] }); i += op[0].length; continue; }
-      if (c === "E") err("EXP debe ir después de un número, por ejemplo 6.02E23");
+      if (c === "ᴇ") err("EXP debe ir después de un número, por ejemplo 6.02ᴇ23");
+      if (c === "⌟") err("a b/c va entre números enteros, por ejemplo 2⌟1⌟3");
+      if ("°′″".includes(c)) err("°′″ va después de un número, por ejemplo 12°30′");
       err("Símbolo no reconocido: " + c);
     }
     return t;
@@ -574,7 +662,11 @@ select { font-family: var(--font-ui); }
 
   /* =================== Parser (descenso recursivo) =================== */
   // Prioridad: + − < × ÷ mod (y multiplicación implícita) < nPr nCr < signo < ^ ˣ√ < ! % ² ³ ⁻¹ < números, funciones, ( )
-  function evaluate(src) {
+  function evaluate(src, preview) {
+    evalInfo = { frac: false, dms: false, pair: null }; previewing = !!preview;
+    try { return evaluateCore(src); } finally { previewing = false; }
+  }
+  function evaluateCore(src) {
     const t = lex(src); let p = 0;
     const is = (v) => p < t.length && t[p].type === "op" && t[p].v === v;
     const startsPrimary = () => { const k = t[p]; return !!k && (k.type !== "op" || k.v === "("); };
@@ -623,6 +715,9 @@ select { font-family: var(--font-ui); }
         else if (is("sq")) { p++; v = v * v; }
         else if (is("cube")) { p++; v = v * v * v; }
         else if (is("inv")) { p++; if (v === 0) err("No se puede invertir 0"); v = 1 / v; }
+        else if (is("dgD") || is("dgR") || is("dgG")) {  // DRG▶: valor escrito en otra unidad de ángulo
+          const o = t[p++].v; v = (v * (o === "dgD" ? Math.PI / 180 : o === "dgG" ? Math.PI / 200 : 1)) / angFactor();
+        }
         else break;
       }
       return v;
@@ -652,7 +747,7 @@ select { font-family: var(--font-ui); }
         if (a.length !== 1) err("La coma solo se usa dentro de funciones como logₙ(2,8)");
         return a[0];
       }
-      const names = { "*": "×", "/": "÷", "-": "−", "root": "ˣ√", "inv": "⁻¹", "sq": "²", "cube": "³" };
+      const names = { "*": "×", "/": "÷", "-": "−", "root": "ˣ√", "inv": "⁻¹", "sq": "²", "cube": "³", "P": "nPr", "C": "nCr", "dgD": "ᵈ", "dgR": "ʳ", "dgG": "ᵍ" };
       err("Falta un número antes de " + (names[k.v] || k.v));
     }
 
@@ -668,7 +763,7 @@ select { font-family: var(--font-ui); }
   }
   const openCount = (s) => (s.match(/\(/g) || []).length - (s.match(/\)/g) || []).length;
   const autoClose = (s) => s + ")".repeat(Math.max(0, openCount(s)));
-  const evalStr = (s) => evaluate(autoClose(s));
+  const evalStr = (s) => evaluate(autoClose(s), true);   // cálculo de vista previa: sin efectos secundarios
 
   /* =================== Teclado =================== */
   // l: etiqueta, i: texto que inserta, act: acción; a/ai/aact: función con 2nd; h/hi y ha/hai: con HYP (y HYP+2nd)
@@ -694,25 +789,32 @@ select { font-family: var(--font-ui); }
     { l: "n!", i: "!", a: "%", ai: "%", c: "fn" },
     { l: "logₙ", i: "logₙ(", c: "fn" },
 
-    { l: "nPr", i: "P", c: "fn" },
-    { l: "nCr", i: "C", c: "fn" },
+    { l: "a b/c", i: "⌟", a: "d/c", aact: "dc", c: "fn" },
+    { l: "°′″", act: "dmsin", a: "←°′″", aact: "dms", c: "fn" },
+    { l: "Pol(", i: "Pol(", a: "Rec(", ai: "Rec(", c: "fn" },
+    { l: "DRG▶", act: "drg", c: "fn" },
+    { l: "S⇔D", act: "frac", c: "fn" },
+    { l: "mod", i: "mod", c: "fn" },
+
+    { l: "nPr", i: "nPr", c: "fn" },
+    { l: "nCr", i: "nCr", c: "fn" },
     { l: "mcd", i: "mcd(", a: "mcm", ai: "mcm(", c: "fn" },
     { l: "Int", i: "Int(", a: "Intg", ai: "Intg(", c: "fn" },
-    { l: "mod", i: "mod", c: "fn" },
     { l: "Rnd", i: "Rnd(", c: "fn" },
-
     { l: "Ans", i: "Ans", c: "fn" },
+
+    { l: "RCL", act: "rcl", a: "STO", aact: "sto", c: "fn" },
     { l: "M+", act: "mplus", a: "M−", aact: "mminus", c: "fn" },
     { l: "MR", i: "M", c: "fn" },
     { l: "MC", act: "mclear", c: "fn" },
-    { l: "S⇔D", act: "frac", c: "fn" },
-    { l: "°′″", act: "dms", c: "fn" },
+    { l: "◀", act: "left", a: "▲", aact: "up", c: "fn" },
+    { l: "▶", act: "right", a: "▼", aact: "down", c: "fn" },
   ];
   const NUM = [
     { l: "7", i: "7" }, { l: "8", i: "8" }, { l: "9", i: "9" }, { l: "⌫", act: "back", c: "fn" }, { l: "AC", act: "clear", c: "fn clear" },
     { l: "4", i: "4" }, { l: "5", i: "5" }, { l: "6", i: "6" }, { l: "×", i: "×", c: "op" }, { l: "÷", i: "÷", c: "op" },
     { l: "1", i: "1" }, { l: "2", i: "2" }, { l: "3", i: "3" }, { l: "+", i: "+", c: "op" }, { l: "−", i: "−", c: "op" },
-    { l: "0", i: "0" }, { l: ".", i: "." }, { l: "EXP", i: "E", c: "fn" }, { l: "(−)", i: "(−)", c: "fn" }, { l: "=", act: "eval", c: "eq", id: "keq" },
+    { l: "0", i: "0" }, { l: ".", i: "." }, { l: "EXP", i: "ᴇ", c: "fn" }, { l: "(−)", i: "(−)", c: "fn" }, { l: "=", act: "eval", c: "eq", id: "keq" },
   ];
   const keys = [];
   function buildPad(el, spec) {
@@ -764,17 +866,15 @@ select { font-family: var(--font-ui); }
     $("decVal").textContent = state.fmt.dec;
     $("decStep").classList.toggle("dim", state.fmt.mode === "auto");
   }
+  function pairText(pr) { return pr.labels.map((l, i) => l + " = " + fmt(pr.values[i])).join("    "); }
   function resultText() {
+    if (state.pair) return pairText(state.pair);
     if (state.view === "frac") return toFrac(state.ans) || fmt(state.ans);
     if (state.view === "dms") return toDMS(state.ans);
     return fmt(state.ans);
   }
   function render(error) {
-    const open = Math.max(0, openCount(state.expr));
-    exprEl.textContent = state.expr;
-    if (open) { const g = document.createElement("span"); g.className = "ghost"; g.textContent = ")".repeat(open); exprEl.append(g); }
-    if (state.justEval && !state.expr && state.lastExpr) exprEl.textContent = state.lastExpr;
-    if (exprEl.scrollWidth > exprEl.clientWidth) exprEl.scrollLeft = exprEl.scrollWidth;
+    renderExpr();
 
     outEl.className = "out";
     if (error) { outEl.classList.add("err"); outEl.textContent = error; }
@@ -799,6 +899,40 @@ select { font-family: var(--font-ui); }
     renderKeys(); renderSettings();
   }
 
+  // Divide la expresión en unidades de edición (dígitos, funciones como "sin(", operadores…)
+  let UNITS = null;
+  function units(s) {
+    if (!UNITS) UNITS = [...NAMES.filter((n) => FUNCS[n]).map((n) => n + "("), ...NAMES, ...OPS.map((o) => o[0])].sort((a, b) => b.length - a.length);
+    const out = []; let i = 0;
+    while (i < s.length) { const u = UNITS.find((x) => s.startsWith(x, i)); const len = u ? u.length : 1; out.push([i, i + len]); i += len; }
+    return out;
+  }
+  function renderExpr() {
+    exprEl.textContent = "";
+    if (state.justEval && !state.expr) {
+      exprEl.textContent = state.lastShown || "";
+      if (exprEl.scrollWidth > exprEl.clientWidth) exprEl.scrollLeft = exprEl.scrollWidth;
+      return;
+    }
+    const s = state.expr, frag = document.createDocumentFragment();
+    let caret = null;
+    const addCaret = () => { caret = document.createElement("span"); caret.className = "caret"; frag.append(caret); };
+    if (state.cursor === 0) addCaret();
+    for (const [a, b] of units(s)) {
+      const sp = document.createElement("span"); sp.textContent = s.slice(a, b); sp.dataset.a = a; sp.dataset.b = b;
+      frag.append(sp);
+      if (b === state.cursor) addCaret();
+    }
+    const open = Math.max(0, openCount(s));
+    if (open) { const g = document.createElement("span"); g.className = "ghost"; g.textContent = ")".repeat(open); frag.append(g); }
+    exprEl.append(frag);
+    if (caret && exprEl.scrollWidth > exprEl.clientWidth) {   // mantiene el cursor a la vista
+      const x = caret.offsetLeft, pad = 12;
+      if (x < exprEl.scrollLeft + pad) exprEl.scrollLeft = x - pad;
+      else if (x > exprEl.scrollLeft + exprEl.clientWidth - pad) exprEl.scrollLeft = x - exprEl.clientWidth + pad;
+    }
+  }
+
   const histEl = $("hist");
   function renderHistory() {
     histEl.innerHTML = "";
@@ -814,11 +948,18 @@ select { font-family: var(--font-ui); }
       if (h.sample) { const tg = document.createElement("span"); tg.className = "tag"; tg.textContent = "ejemplo · "; top.append(tg); }
       top.append(document.createTextNode(h.expr + (h.mode ? "   [" + h.mode + "]" : "")));
       const r = document.createElement("span"); r.className = "hr";
-      r.textContent = "= " + (typeof h.v === "number" ? fmt(h.v) : h.res);
+      r.textContent = (h.pair ? "" : "= ") + histResult(h);
       b.append(top, r);
-      b.addEventListener("click", () => { setTab("calc"); state.expr = h.expr; state.justEval = false; state.view = "dec"; render(); });
+      b.addEventListener("click", () => { setTab("calc"); closeChooser(); startNew(h.expr); state.view = "dec"; state.pair = null; render(); });
       li.append(b); histEl.append(li);
     }
+  }
+  function histResult(h) {
+    if (h.pair) return pairText(h.pair);
+    if (typeof h.v !== "number") return h.res;
+    if (h.view === "frac" && toFrac(h.v)) return toFrac(h.v);
+    if (h.view === "dms") return toDMS(h.v);
+    return fmt(h.v);
   }
   function renderAll() {
     render(); renderHistory();
@@ -832,19 +973,22 @@ select { font-family: var(--font-ui); }
       localStorage.setItem(STORE, JSON.stringify({
         history: state.history, angle: state.angle, deg: state.angle === "DEG", fmt: state.fmt,
         ans: state.ans, hasAns: state.hasAns, mem: state.mem, tab: state.tab,
-        stats: state.stats, eq: state.eq, base: state.base,
+        stats: state.stats, eq: state.eq, base: state.base, vars: state.vars, fracMode: state.fracMode,
       }));
     } catch (_) { /* sin almacenamiento disponible */ }
   }
 
   /* =================== Acciones de la calculadora =================== */
-  const AFTER_ANS = ["+", "−", "×", "÷", "^", "²", "³", "⁻¹", "!", "%", "P", "C", "mod", "ˣ√"];
+  const AFTER_ANS = ["+", "−", "×", "÷", "^", "²", "³", "⁻¹", "!", "%", "nPr", "nCr", "mod", "ˣ√", "ᵈ", "ʳ", "ᵍ"];
+  function startNew(s) { state.justEval = false; state.expr = s; state.cursor = s.length; state.histIdx = -1; }
+  // Inserta en la posición del cursor
   function insert(txt) {
-    if (txt === "(−)") txt = "−";
-    else if (state.justEval) state.expr = AFTER_ANS.includes(txt) && state.hasAns ? "Ans" : "";
-    if (state.justEval) state.justEval = false;
-    state.view = "dec";
-    state.expr += txt;
+    if (txt === "(−)") { txt = "−"; if (state.justEval) startNew(""); }
+    else if (state.justEval) startNew(AFTER_ANS.includes(txt) && state.hasAns ? "Ans" : "");
+    state.view = "dec"; state.pair = null;
+    const c = Math.min(state.cursor, state.expr.length);
+    state.expr = state.expr.slice(0, c) + txt + state.expr.slice(c);
+    state.cursor = c + txt.length;
     state.second = false; state.hyp = false;
     render();
   }
@@ -853,10 +997,16 @@ select { font-family: var(--font-ui); }
     const src = autoClose(state.expr);
     try {
       const v = evaluate(src);
+      const info = evalInfo;
       if (!isFinite(v)) err(Math.abs(v) === Infinity ? "Resultado demasiado grande" : "Resultado no definido");
-      state.history.unshift({ expr: src, v, mode: /(sin|cos|tan)(?!h)/.test(src) ? state.angle : "" });
+      const view = info.dms ? "dms" : info.frac && fracParts(v) ? "frac" : "dec";
+      const entry = { expr: src, v, mode: /(sin|cos|tan)(?!h)|Pol|Rec|[ᵈʳᵍ]/.test(src) ? state.angle : "" };
+      if (info.pair) entry.pair = info.pair;
+      if (view !== "dec") entry.view = view;
+      state.history.unshift(entry);
       state.history = state.history.slice(0, 100);
-      state.ans = v; state.hasAns = true; state.lastExpr = src; state.expr = ""; state.justEval = true; state.view = "dec";
+      state.ans = v; state.hasAns = true; state.lastExpr = src; state.lastShown = src;
+      state.expr = ""; state.cursor = 0; state.justEval = true; state.view = view; state.pair = info.pair; state.histIdx = -1;
       state.second = false; state.hyp = false;
       render(); renderHistory(); save();
       return true;
@@ -865,11 +1015,83 @@ select { font-family: var(--font-ui); }
       return false;
     }
   }
+  // Vuelve a editar la última operación (como ◀ ▶ en Casio)
+  function editLast(atEnd) {
+    startNew(state.lastExpr || ""); if (!atEnd) state.cursor = 0;
+    state.view = "dec"; state.pair = null; render();
+  }
   function back() {
-    if (state.justEval) { state.justEval = false; state.expr = state.lastExpr || ""; render(); return; }
-    const tokens = [...NAMES.map((n) => (FUNCS[n] ? n + "(" : n)), ...NAMES, ...OPS.map((o) => o[0])].sort((a, b) => b.length - a.length);
-    const tk = tokens.find((tok) => state.expr.endsWith(tok));
-    state.expr = state.expr.slice(0, -(tk ? tk.length : 1));
+    if (state.justEval) return editLast(true);
+    if (state.cursor === 0) return render();
+    const u = units(state.expr).find(([, b]) => b === state.cursor);
+    const a = u ? u[0] : state.cursor - 1;
+    state.expr = state.expr.slice(0, a) + state.expr.slice(state.cursor); state.cursor = a;
+    render();
+  }
+  function move(d) {
+    state.second = false; state.hyp = false;
+    if (state.justEval) return editLast(d < 0);
+    const us = units(state.expr);
+    if (d < 0) { const u = us.find(([, b]) => b === state.cursor); if (u) state.cursor = u[0]; }
+    else { const u = us.find(([a]) => a === state.cursor); if (u) state.cursor = u[1]; }
+    render();
+  }
+  // ▲ ▼: recorre las operaciones anteriores (REPLAY)
+  function replay(d) {
+    state.second = false;
+    if (!state.history.length) return render();
+    const i = Math.max(0, Math.min(state.history.length - 1, state.histIdx + d));
+    const e = state.history[i].expr;
+    startNew(e); state.histIdx = i; state.view = "dec"; state.pair = null;
+    render();
+  }
+  // °′″: cada pulsación pone la siguiente marca (grados, luego minutos, luego segundos)
+  function dmsMark() {
+    const left = state.justEval ? "" : state.expr.slice(0, state.cursor);
+    const m = (left.match(/[0-9.°′]*$/) || [""])[0];
+    return m.includes("′") ? "″" : m.includes("°") ? "′" : "°";
+  }
+  function flash(msg) { render(msg); setTimeout(() => { if (state.justEval) render(); }, 1600); }
+  function toggleDC() {
+    state.second = false;
+    if (state.expr && !evalNow()) return;
+    if (!state.justEval) return render();
+    if (!fracParts(state.ans)) return flash(Number.isInteger(state.ans) ? "El resultado ya es un número entero" : "No tiene una fracción exacta sencilla");
+    state.fracMode = state.view === "frac" && state.fracMode === "mixed" ? "improper" : state.view === "frac" ? "mixed" : "improper";
+    state.view = "frac"; state.pair = null; save(); render();
+  }
+
+  /* ---------- STO, RCL y DRG▶: selector sobre el teclado ---------- */
+  function openChooser(kind) {
+    state.second = false; state.hyp = false; render();
+    const grid = $("chGrid"); grid.innerHTML = "";
+    let items, title;
+    if (kind === "drg") {
+      title = "DRG▶: ¿en qué unidad está el número?";
+      items = [["ᵈ", "°", "Grados"], ["ʳ", "r", "Radianes"], ["ᵍ", "g", "Gradianes"]];
+      grid.style.setProperty("--cols", 3);
+    } else {
+      title = kind === "sto" ? "STO: guardar el resultado en…" : "RCL: usar la variable…";
+      items = VARS.map((v) => [v, v, fmt(Number(state.vars[v]) || 0)]);
+      grid.style.setProperty("--cols", 4);
+    }
+    $("chTitle").textContent = title;
+    for (const [sym, label, sub] of items) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "k fn";
+      b.innerHTML = '<span class="main"></span><span class="alt"></span>';
+      b.firstChild.textContent = label; b.lastChild.textContent = sub;
+      b.addEventListener("click", () => { closeChooser(); choose(kind, sym); });
+      grid.append(b);
+    }
+    $("chooser").hidden = false;
+  }
+  function closeChooser() { $("chooser").hidden = true; }
+  function choose(kind, sym) {
+    if (kind !== "sto") return insert(sym);
+    if (state.expr && !evalNow()) return;
+    if (!state.hasAns) return flash("Primero calcula un resultado para guardarlo");
+    state.vars[sym] = state.ans; save();
+    state.lastShown = "Ans→" + sym; state.pair = null; state.view = "dec";
     render();
   }
   function memAdd(sign) {
@@ -887,21 +1109,30 @@ select { font-family: var(--font-ui); }
       setTimeout(() => { if (state.justEval) render(); }, 1600);
       return;
     }
-    state.view = state.view === kind ? "dec" : kind;
+    state.view = state.view === kind ? "dec" : kind; state.pair = null;
     render();
   }
   function act(a) {
     switch (a) {
       case "second": state.second = !state.second; break;
       case "hyp": state.hyp = !state.hyp; break;
-      case "clear": state.expr = ""; state.justEval = false; state.second = false; state.hyp = false; state.view = "dec"; state.lastExpr = ""; break;
+      case "clear": startNew(""); state.second = false; state.hyp = false; state.view = "dec"; state.pair = null; state.lastExpr = ""; closeChooser(); break;
       case "back": return back();
       case "eval": evalNow(); return;
       case "mplus": state.second = false; return memAdd(1);
       case "mminus": state.second = false; return memAdd(-1);
       case "mclear": state.mem = 0; save(); break;
       case "frac": return toggleView("frac");
-      case "dms": return toggleView("dms");
+      case "dms": state.second = false; return toggleView("dms");
+      case "dmsin": return insert(dmsMark());
+      case "dc": return toggleDC();
+      case "rcl": return openChooser("rcl");
+      case "sto": return openChooser("sto");
+      case "drg": return openChooser("drg");
+      case "left": return move(-1);
+      case "right": return move(1);
+      case "up": return replay(1);
+      case "down": return replay(-1);
     }
     render();
   }
@@ -941,43 +1172,126 @@ select { font-family: var(--font-ui); }
     d.append(l, v); return d;
   }
   function message(el, text) { const p = document.createElement("p"); p.className = "msg"; p.textContent = text; el.append(p); }
+  const REG = {
+    lin: { tx: (x) => x, ty: (y) => y },
+    log: { tx: (x) => { if (x <= 0) err("La regresión logarítmica necesita todos los x mayores que 0"); return Math.log(x); }, ty: (y) => y },
+    exp: { tx: (x) => x, ty: (y) => { if (y <= 0) err("La regresión exponencial necesita todos los y mayores que 0"); return Math.log(y); }, expA: true },
+    pwr: { tx: (x) => { if (x <= 0) err("La regresión potencial necesita todos los x mayores que 0"); return Math.log(x); },
+           ty: (y) => { if (y <= 0) err("La regresión potencial necesita todos los y mayores que 0"); return Math.log(y); }, expA: true },
+    inv: { tx: (x) => { if (x === 0) err("La regresión inversa necesita todos los x distintos de 0"); return 1 / x; }, ty: (y) => y },
+  };
+  const sgn = (v, txt) => (v < 0 ? " − " : " + ") + fmt(Math.abs(v)) + txt;
+  function regEquation(t, a, b, c) {
+    switch (t) {
+      case "lin": return "y = " + fmt(a) + sgn(b, "x");
+      case "log": return "y = " + fmt(a) + sgn(b, "·ln x");
+      case "exp": return "y = " + fmt(a) + "·e^(" + fmt(b) + "x)";
+      case "pwr": return "y = " + fmt(a) + "·x^" + fmt(b);
+      case "inv": return "y = " + fmt(a) + sgn(b, "/x");
+      default: return "y = " + fmt(a) + sgn(b, "x") + sgn(c, "x²");
+    }
+  }
+  function regPredict(t, a, b, c, x) {
+    switch (t) {
+      case "lin": return a + b * x;
+      case "log": if (x <= 0) err("ln x necesita x > 0"); return a + b * Math.log(x);
+      case "exp": return a * Math.exp(b * x);
+      case "pwr": return a * Math.pow(x, b);
+      case "inv": if (x === 0) err("x no puede ser 0"); return a + b / x;
+      default: return a + b * x + c * x * x;
+    }
+  }
+  function regInverse(t, a, b, c, y) {
+    const noSol = () => err("No hay un x que dé ese valor de y");
+    switch (t) {
+      case "lin": if (b === 0) noSol(); return [(y - a) / b];
+      case "log": if (b === 0) noSol(); return [Math.exp((y - a) / b)];
+      case "exp": if (b === 0 || y / a <= 0) noSol(); return [Math.log(y / a) / b];
+      case "pwr": { if (b === 0) noSol(); const r = Math.pow(y / a, 1 / b); if (Number.isNaN(r)) noSol(); return [r]; }
+      case "inv": if (y === a) noSol(); return [b / (y - a)];
+      default: {
+        if (c === 0) { if (b === 0) noSol(); return [(y - a) / b]; }
+        const d = b * b - 4 * c * (a - y); if (d < 0) noSol();
+        const q = Math.sqrt(d); return [(-b + q) / (2 * c), (-b - q) / (2 * c)];
+      }
+    }
+  }
   function renderStats() {
     const out = $("statOut"); out.innerHTML = "";
-    let xs, ys = [];
-    try { xs = parseList(state.stats.x); ys = parseList(state.stats.y); }
+    const st = state.stats;
+    let xs, ys, fs;
+    try { xs = parseList(st.x); ys = parseList(st.y || ""); fs = parseList(st.f || ""); }
     catch (e) { return message(out, e.message); }
     if (!xs.length) return message(out, "Escribe al menos un dato en X.");
-    const n = xs.length, sum = (a) => a.reduce((s, v) => s + v, 0);
-    const sx = sum(xs), sx2 = sum(xs.map((v) => v * v)), mean = sx / n;
-    const ssx = sum(xs.map((v) => (v - mean) ** 2));
-    const sorted = [...xs].sort((a, b) => a - b);
-    const half = Math.floor(n / 2);
-    const q1 = n > 1 ? median(sorted.slice(0, half)) : sorted[0];
-    const q3 = n > 1 ? median(sorted.slice(n % 2 ? half + 1 : half)) : sorted[0];
-    const freq = new Map(); for (const v of xs) freq.set(v, (freq.get(v) || 0) + 1);
-    const maxF = Math.max(...freq.values());
-    const modes = maxF > 1 ? [...freq].filter(([, f]) => f === maxF).map(([v]) => fmt(v)) : [];
+    const n0 = xs.length, sum = (a) => a.reduce((s, v) => s + v, 0);
+    if (fs.length && fs.length !== n0) return message(out, "X tiene " + n0 + " datos y Frecuencia tiene " + fs.length + ". Deben tener la misma cantidad.");
+    const w = fs.length ? fs : xs.map(() => 1);
+    if (w.some((v) => v < 0)) return message(out, "Las frecuencias no pueden ser negativas.");
+    const n = sum(w);
+    if (n === 0) return message(out, "La suma de las frecuencias es 0.");
+    const W = (f) => sum(xs.map((x, i) => w[i] * f(x, i)));
+    const sx = W((x) => x), sx2 = W((x) => x * x), mean = sx / n;
+    const ssx = W((x) => (x - mean) ** 2);
+    // Mediana, cuartiles y moda: se repite cada dato según su frecuencia (solo con frecuencias enteras)
+    const intW = w.every((v) => Number.isInteger(v)) && n <= 200000;
+    let sorted = null;
+    if (intW) { sorted = []; xs.forEach((x, i) => { for (let k = 0; k < w[i]; k++) sorted.push(x); }); sorted.sort((a, b) => a - b); }
+    const used = xs.filter((_, i) => w[i] > 0);
+    const mn = Math.min(...used), mx = Math.max(...used);
+    const N = sorted ? sorted.length : 0, half = Math.floor(N / 2);
+    const q = (fn) => (sorted ? fn() : null);
+    const q1 = q(() => (N > 1 ? median(sorted.slice(0, half)) : sorted[0]));
+    const q3 = q(() => (N > 1 ? median(sorted.slice(N % 2 ? half + 1 : half)) : sorted[0]));
+    const fm = new Map(); xs.forEach((x, i) => fm.set(x, (fm.get(x) || 0) + w[i]));
+    const maxF = Math.max(...fm.values()), minF = Math.min(...fm.values());
+    const modes = maxF > minF || (fm.size === 1) ? [...fm].filter(([, f]) => f === maxF).map(([v]) => fmt(v)) : [];
+    const ND = "No disponible con frecuencias decimales";
     const rows = [
-      ["n (cantidad de datos)", n], ["Σx", sx], ["Σx²", sx2], ["x̄ (media)", mean],
-      ["σx (desv. típica población)", Math.sqrt(ssx / n)], ["sx (desv. típica muestra)", n > 1 ? Math.sqrt(ssx / (n - 1)) : null],
-      ["σ²x (varianza población)", ssx / n], ["s²x (varianza muestra)", n > 1 ? ssx / (n - 1) : null],
-      ["mín", sorted[0]], ["Q1", q1], ["Mediana", median(sorted)], ["Q3", q3], ["máx", sorted[n - 1]], ["Rango", sorted[n - 1] - sorted[0]],
+      ["n (cantidad de datos)", Number.isInteger(n) ? String(n) : fmt(n)], ["Σx", fmt(sx)], ["Σx²", fmt(sx2)], ["x̄ (media)", fmt(mean)],
+      ["σx (desv. típica población)", fmt(Math.sqrt(ssx / n))], ["sx (desv. típica muestra)", n > 1 ? fmt(Math.sqrt(ssx / (n - 1))) : "No definido (n = 1)"],
+      ["σ²x (varianza población)", fmt(ssx / n)], ["s²x (varianza muestra)", n > 1 ? fmt(ssx / (n - 1)) : "No definido (n = 1)"],
+      ["mín", fmt(mn)], ["Q1", q1 === null ? ND : fmt(q1)], ["Mediana", sorted ? fmt(median(sorted)) : ND], ["Q3", q3 === null ? ND : fmt(q3)],
+      ["máx", fmt(mx)], ["Rango", fmt(mx - mn)],
+      ["Moda", modes.length ? modes.join("  ·  ") : "Sin moda (todos los valores se repiten igual)"],
     ];
-    for (const [l, v] of rows) out.append(card(l, v === null ? "No definido (n = 1)" : l.startsWith("n ") ? String(v) : fmt(v)));
-    out.append(card("Moda", modes.length ? modes.join("  ·  ") : "Sin moda (ningún valor se repite)"));
-    if (state.stats.sample) out.prepend(Object.assign(document.createElement("div"), { className: "sample r wide", textContent: "Datos de ejemplo: cámbialos por los tuyos" }));
-    if (ys.length) {
-      if (ys.length !== n) return message(out, "X tiene " + n + " datos e Y tiene " + ys.length + ". Deben tener la misma cantidad para la regresión.");
-      const sy = sum(ys), my = sy / n;
-      const ssy = sum(ys.map((v) => (v - my) ** 2));
-      const sxy = sum(xs.map((v, i) => (v - mean) * (ys[i] - my)));
-      out.append(card("Σy", sy), card("ȳ (media de y)", fmt(my)), card("σy", fmt(Math.sqrt(ssy / n))), card("Σxy", fmt(sum(xs.map((v, i) => v * ys[i])))));
-      if (ssx === 0) return message(out, "Todos los valores de X son iguales: la recta de regresión no está definida.");
-      const b = sxy / ssx, a = my - b * mean;
-      const r = ssy === 0 ? null : sxy / Math.sqrt(ssx * ssy);
-      out.append(card("Regresión lineal", "y = " + fmt(a) + (b < 0 ? " − " : " + ") + fmt(Math.abs(b)) + "x", true));
-      out.append(card("a (intersección)", fmt(a)), card("b (pendiente)", fmt(b)),
-        card("r (correlación)", r === null ? "No definido" : fmt(r)), card("r²", r === null ? "No definido" : fmt(r * r)));
+    for (const [l, v] of rows) out.append(card(l, v));
+    if (st.sample) out.prepend(Object.assign(document.createElement("div"), { className: "sample r wide", textContent: "Datos de ejemplo: cámbialos por los tuyos" }));
+    if (!ys.length) return;
+    if (ys.length !== n0) return message(out, "X tiene " + n0 + " datos e Y tiene " + ys.length + ". Deben tener la misma cantidad para la regresión.");
+    const sy = W((_, i) => ys[i]), my = sy / n;
+    const ssy = W((_, i) => (ys[i] - my) ** 2);
+    out.append(card("Σy", fmt(sy)), card("Σy²", fmt(W((_, i) => ys[i] * ys[i]))), card("ȳ (media de y)", fmt(my)),
+      card("σy", fmt(Math.sqrt(ssy / n))), card("sy", n > 1 ? fmt(Math.sqrt(ssy / (n - 1))) : "No definido (n = 1)"), card("Σxy", fmt(W((x, i) => x * ys[i]))));
+    const t = REG[st.reg] || st.reg === "quad" ? st.reg : "lin";
+    let a, b, c = 0, r = null;
+    try {
+      if (t === "quad") {
+        const S = (k) => W((x) => x ** k), T = (k) => W((x, i) => x ** k * ys[i]);
+        const sol = gauss([[S(0), S(1), S(2)], [S(1), S(2), S(3)], [S(2), S(3), S(4)]], [T(0), T(1), T(2)]);
+        if (!sol) err("La regresión cuadrática necesita al menos 3 valores de X distintos.");
+        [a, b, c] = sol;
+      } else {
+        const R = REG[t];
+        const X = xs.map(R.tx), Y = ys.map(R.ty);
+        const mX = sum(X.map((v, i) => w[i] * v)) / n, mY = sum(Y.map((v, i) => w[i] * v)) / n;
+        const Sxx = sum(X.map((v, i) => w[i] * (v - mX) ** 2)), Syy = sum(Y.map((v, i) => w[i] * (v - mY) ** 2));
+        const Sxy = sum(X.map((v, i) => w[i] * (v - mX) * (Y[i] - mY)));
+        if (Sxx === 0) err("Todos los valores de X son iguales: la regresión no está definida.");
+        b = Sxy / Sxx; const A = mY - b * mX; a = R.expA ? Math.exp(A) : A;
+        r = Syy === 0 ? null : Sxy / Math.sqrt(Sxx * Syy);
+      }
+    } catch (e) { return message(out, e.message); }
+    out.append(card("Regresión " + $("regType").selectedOptions[0].textContent.split(":")[0].toLowerCase(), regEquation(t, a, b, c), true));
+    out.append(card("a", fmt(a)), card("b", fmt(b)));
+    if (t === "quad") out.append(card("c", fmt(c)));
+    else out.append(card("r (correlación)", r === null ? "No definido" : fmt(r)), card("r²", r === null ? "No definido" : fmt(r * r)));
+    for (const [key, label, fn] of [["ex", "ŷ para x = ", (v) => [regPredict(t, a, b, c, v)]], ["ey", "x̂ para y = ", (v) => regInverse(t, a, b, c, v)]]) {
+      const src = String(st[key] || "").trim(); if (!src) continue;
+      try {
+        const v = evalStr(src);
+        const res = fn(v).map((z) => { const f = fmt(z); if (f === null) err("Resultado no definido"); return f; });
+        out.append(card(label + fmt(v), res.join("  ó  "), true));
+      } catch (e) { out.append(card(label + src, e.message, true)); }
     }
   }
 
@@ -1120,7 +1434,12 @@ select { font-family: var(--font-ui); }
     state.tab = tab;
     for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
     for (const id of ["calc", "stats", "eq", "base"]) $("view-" + id).hidden = id !== tab;
-    if (tab === "stats") { $("statX").value = state.stats.x; $("statY").value = state.stats.y; renderStats(); }
+    if (tab === "stats") {
+      const st = state.stats;
+      $("statX").value = st.x || ""; $("statY").value = st.y || ""; $("statF").value = st.f || "";
+      $("regType").value = st.reg || "lin"; $("estX").value = st.ex || ""; $("estY").value = st.ey || "";
+      renderStats();
+    }
     if (tab === "eq") buildEq();
     if (tab === "base") { $("baseIn").value = state.base.v; renderBase(); }
     save();
@@ -1166,6 +1485,23 @@ select { font-family: var(--font-ui); }
   histEl.addEventListener("click", (ev) => { if (ev.target.closest("button")) toggleHistory(false); });
   $("statX").addEventListener("input", (e) => { state.stats.x = e.target.value; state.stats.sample = false; renderStats(); save(); });
   $("statY").addEventListener("input", (e) => { state.stats.y = e.target.value; state.stats.sample = false; renderStats(); save(); });
+  $("statF").addEventListener("input", (e) => { state.stats.f = e.target.value; state.stats.sample = false; renderStats(); save(); });
+  $("regType").addEventListener("change", (e) => { state.stats.reg = e.target.value; renderStats(); save(); });
+  $("estX").addEventListener("input", (e) => { state.stats.ex = e.target.value; renderStats(); save(); });
+  $("estY").addEventListener("input", (e) => { state.stats.ey = e.target.value; renderStats(); save(); });
+  $("chCancel").addEventListener("click", closeChooser);
+  // Tocar la operación coloca el cursor en ese punto
+  exprEl.addEventListener("pointerdown", (ev) => {
+    if (state.tab !== "calc") return;
+    if (state.justEval) { ev.preventDefault(); return editLast(true); }
+    const sp = ev.target.closest && ev.target.closest("span[data-a]");
+    if (sp) { const r = sp.getBoundingClientRect(); state.cursor = ev.clientX < r.left + r.width / 2 ? +sp.dataset.a : +sp.dataset.b; }
+    else {
+      const first = exprEl.querySelector("span[data-a]");
+      state.cursor = first && ev.clientX < first.getBoundingClientRect().left ? 0 : state.expr.length;
+    }
+    render();
+  });
   $("eqType").addEventListener("change", (e) => { state.eq.type = e.target.value; buildEq(); save(); });
   $("baseIn").addEventListener("input", (e) => { state.base.v = e.target.value; renderBase(); save(); });
   $("baseFrom").addEventListener("change", (e) => {
@@ -1175,7 +1511,7 @@ select { font-family: var(--font-ui); }
     state.base.from = nb; $("baseIn").value = state.base.v; renderBase(); save();
   });
 
-  const KEYMAP = { "*": "×", "/": "÷", "-": "−", "+": "+", "^": "^", "(": "(", ")": ")", "!": "!", "%": "%", ".": ".", ",": ".", "p": "π", "e": "e", "E": "E" };
+  const KEYMAP = { "*": "×", "/": "÷", "-": "−", "+": "+", "^": "^", "(": "(", ")": ")", "!": "!", "%": "%", ".": ".", ",": ".", "p": "π", "e": "e", "E": "ᴇ" };
   document.addEventListener("keydown", (ev) => {
     if (ev.ctrlKey || ev.metaKey || ev.altKey || state.tab !== "calc") return;
     if (ev.target.closest && ev.target.closest("input, textarea, select")) return;
@@ -1184,6 +1520,12 @@ select { font-family: var(--font-ui); }
     else if (KEYMAP[k]) insert(KEYMAP[k]);
     else if (k === "Enter" || k === "=") evalNow();
     else if (k === "Backspace") back();
+    else if (k === "ArrowLeft") move(-1);
+    else if (k === "ArrowRight") move(1);
+    else if (k === "ArrowUp") replay(1);
+    else if (k === "ArrowDown") replay(-1);
+    else if (/^[ABCDFXY]$/.test(k)) insert(k);
+    else if (k === "Escape" && !$("chooser").hidden) closeChooser();
     else if (k === "Escape" || k === "Delete") act("clear");
     else handled = false;
     if (handled) ev.preventDefault();
@@ -1199,16 +1541,24 @@ select { font-family: var(--font-ui); }
     if (saved.fmt && ["auto", "fix", "sci", "eng"].includes(saved.fmt.mode)) state.fmt = { mode: saved.fmt.mode, dec: Math.min(10, Math.max(0, Number(saved.fmt.dec) || 0)) };
     state.ans = Number(saved.ans) || 0; state.hasAns = !!saved.hasAns;
     state.mem = Number(saved.mem) || 0;
-    if (saved.stats) state.stats = saved.stats;
+    if (saved.stats) state.stats = Object.assign(state.stats, saved.stats);
+    if (saved.vars && typeof saved.vars === "object") for (const v of VARS) if (isFinite(Number(saved.vars[v]))) state.vars[v] = Number(saved.vars[v]);
+    if (saved.fracMode === "improper") state.fracMode = "improper";
     if (saved.eq && EQ[saved.eq.type]) state.eq = saved.eq;
     if (saved.base) state.base = saved.base;
     if (["calc", "stats", "eq", "base"].includes(saved.tab)) state.tab = saved.tab;
   } else {
-    const samples = [["sin(30)+cos(60)", "DEG"], ["√(2)×π", ""], ["5C2+4P2", ""], ["logₙ(2,1024)", ""], ["6.022E23×2", ""]];
-    state.history = samples.map(([e, m]) => ({ expr: e, v: evaluate(e), mode: m, sample: true })).reverse();
-    state.stats = { x: "12 15.5 18 21 21 24 30", y: "", sample: true };
+    const samples = [["sin(30)+cos(60)", "DEG"], ["√(2)×π", ""], ["5nCr2+4nPr2", ""], ["logₙ(2,1024)", ""], ["6.022ᴇ23×2", ""],
+      ["2⌟1⌟3+1⌟4", ""], ["12°30′+5°45′15″", ""], ["Pol(3,4)", "DEG"]];
+    state.history = samples.map(([e, m]) => {
+      const v = evaluate(e, true), h = { expr: e, v, mode: m, sample: true };
+      if (evalInfo.pair) h.pair = evalInfo.pair;
+      if (evalInfo.frac) h.view = "frac"; else if (evalInfo.dms) h.view = "dms";
+      return h;
+    }).reverse();
+    state.stats = { x: "12 15.5 18 21 21 24 30", y: "", f: "", reg: "lin", ex: "", ey: "", sample: true };
   }
-  if (!saved) state.expr = "2π×√(3)÷4";
+  if (!saved) { state.expr = "2π×√(3)÷4"; state.cursor = state.expr.length; }
   setTab(state.tab);
   renderAll();
 })();
