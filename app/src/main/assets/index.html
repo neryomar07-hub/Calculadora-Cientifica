@@ -8,44 +8,45 @@
 /* Layout: calculadora (pestañas + ajustes + pantalla + teclado científico | numérico) y cinta de historial a la derecha.
    En vertical el historial pasa abajo; en pantallas estrechas los teclados se apilan. */
 :root {
-  --bg: #e6eaef;
-  --body: #f6f7f9;
-  --body-edge: #cfd6de;
+  /* Tema Niebla: grises con un toque azulado; la pantalla conserva el verde de calculadora */
+  --bg: #e6e9ec;
+  --body: #f2f4f6;
+  --body-edge: #d3d8de;
   --key: #ffffff;
-  --key-fn: #dde3ea;
-  --key-ink: #1c232b;
-  --key-sub: #6a7684;
-  --op: #b96a17;
+  --key-fn: #e6eaee;
+  --key-ink: #232a31;
+  --key-sub: #7d8893;
+  --op: #5d6c7b;
   --op-ink: #ffffff;
-  --accent: #2443a3;
+  --accent: #334150;
   --accent-ink: #ffffff;
   --lcd: #d9e2d5;
   --lcd-ink: #1b2a1e;
   --lcd-dim: #5f7262;
-  --muted: #5c6773;
-  --danger: #b3261e;
-  --shadow: 0 1px 0 rgba(20,30,45,.12), 0 1px 2px rgba(20,30,45,.08);
+  --muted: #66717c;
+  --danger: #b04a42;
+  --shadow: 0 1px 0 rgba(0,0,0,.06), 0 0 0 1px rgba(0,0,0,.05);
   --font-display: "Roboto Mono", "Droid Sans Mono", ui-monospace, Menlo, monospace;
   --font-ui: "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #111418; --body: #1a1f25; --body-edge: #2b323b;
-    --key: #262c34; --key-fn: #1f242b; --key-ink: #e6eaef; --key-sub: #8d99a6;
-    --op: #e0974a; --op-ink: #1a1208; --accent: #7891ff; --accent-ink: #0d1330;
+    --bg: #151a1f; --body: #1c2228; --body-edge: #2d3540;
+    --key: #272e36; --key-fn: #20272e; --key-ink: #e3e8ee; --key-sub: #8793a0;
+    --op: #4a5868; --op-ink: #eef2f6; --accent: #c9d4e0; --accent-ink: #141a20;
     --lcd: #1c2620; --lcd-ink: #cfe6d2; --lcd-dim: #7e9884;
-    --muted: #94a0ad; --danger: #ff8a80;
-    --shadow: 0 1px 0 rgba(0,0,0,.5);
+    --muted: #97a2ae; --danger: #e07b72;
+    --shadow: 0 0 0 1px rgba(255,255,255,.04);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #111418; --body: #1a1f25; --body-edge: #2b323b;
-  --key: #262c34; --key-fn: #1f242b; --key-ink: #e6eaef; --key-sub: #8d99a6;
-  --op: #e0974a; --op-ink: #1a1208; --accent: #7891ff; --accent-ink: #0d1330;
+  --bg: #151a1f; --body: #1c2228; --body-edge: #2d3540;
+  --key: #272e36; --key-fn: #20272e; --key-ink: #e3e8ee; --key-sub: #8793a0;
+  --op: #4a5868; --op-ink: #eef2f6; --accent: #c9d4e0; --accent-ink: #141a20;
   --lcd: #1c2620; --lcd-ink: #cfe6d2; --lcd-dim: #7e9884;
-  --muted: #94a0ad; --danger: #ff8a80;
-  --shadow: 0 1px 0 rgba(0,0,0,.5);
+  --muted: #97a2ae; --danger: #e07b72;
+  --shadow: 0 0 0 1px rgba(255,255,255,.04);
   color-scheme: dark;
 }
 
@@ -283,6 +284,40 @@ select { font-family: var(--font-ui); }
   .flags { display: none; }
   .k .alt { display: none; }
   .calc.second .k .main, .k.shift .main { color: var(--op); }
+}
+/* ===== Diseño: números más grandes, funciones con letra más grande y teclas compactas, pantalla más grande ===== */
+.pads { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+.sci { gap: clamp(7px, 1.3vh, 12px); }
+.k.fn { font-size: clamp(15px, min(3.1vh, 2.25vw), 34px); }
+.k .alt { font-size: clamp(10px, min(1.6vh, 1.4vw), 16px); }
+.k.long .main { font-size: .82em; }          /* etiquetas de 4 letras (Ran#, logₙ, Pol(…) */
+.k.xlong .main { font-size: .66em; }          /* etiquetas largas (DRG▶, a b/c, RanInt…) para que quepan */
+.sci .k { border-radius: 12px; }
+.num { gap: clamp(7px, 1.1vh, 11px); }
+.num .k { font-size: clamp(24px, min(4.6vh, 3.6vw), 50px); border-radius: 16px; }
+.num .k.fn { font-size: clamp(17px, min(2.9vh, 2.3vw), 30px); }
+.num .k.op { font-size: clamp(28px, 4.6vh, 48px); }
+.num .k.eq { font-size: clamp(30px, 5vh, 52px); }
+.expr { font-size: clamp(20px, 3.6vh, 38px); }
+.out { font-size: clamp(38px, 7.8vh, 84px); }
+.out.preview { font-size: clamp(28px, 5.6vh, 62px); }
+.out.err { font-size: clamp(20px, 3.2vh, 34px); }
+@media (max-width: 700px), (max-height: 560px) {
+  .k.fn { font-size: 17px; }
+  .k .alt { font-size: 10.5px; }
+  .k.long .main { font-size: .9em; }
+  .k.xlong .main { font-size: .8em; }
+  .sci { gap: 6px; }
+  .num .k { font-size: 27px; }
+  .num .k.fn { font-size: 17px; }
+  .num .k.op, .num .k.eq { font-size: 29px; }
+  .expr { font-size: 18px; }
+  .out { font-size: clamp(30px, 9.5vw, 46px); }
+  .out.preview { font-size: clamp(24px, 7vw, 36px); }
+  .out.err { font-size: 17px; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  .pads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
 }
 </style>
 </head>
@@ -867,6 +902,9 @@ select { font-family: var(--font-ui); }
       if (b._main.textContent !== ks.shown.l) { b._main.textContent = ks.shown.l; b.setAttribute("aria-label", ks.shown.l); }
       if (b._alt.textContent !== ks.alt) b._alt.textContent = ks.alt;
       b.classList.toggle("shift", ks.shifted);
+      const xl = ks.shown.l.length >= 5 || /[▶⇔←]/.test(ks.shown.l);   // etiquetas largas: letra algo menor para que quepan
+      b.classList.toggle("xlong", xl);
+      b.classList.toggle("long", !xl && ks.shown.l.length >= 4);
     }
     $("k2nd").classList.toggle("on", state.second);
     $("khyp").classList.toggle("on", state.hyp);
