@@ -140,9 +140,9 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-width: 0; padding: 2px; line-height: 1;
   user-select: none; -webkit-user-select: none; touch-action: manipulation;
-  transition: transform .06s, filter .12s;
+  contain: layout paint;
 }
-.k:active { transform: translateY(1px); filter: brightness(.9); }
+.k.pressed { transform: scale(.96); opacity: .82; }
 .k .main { white-space: nowrap; }
 .k .alt { font-size: clamp(9px, 1.25vh, 13px); color: var(--key-sub); font-weight: 500; white-space: nowrap; }
 .k.fn { background: var(--key-fn); font-size: clamp(14px, 2.2vh, 24px); }
@@ -258,7 +258,6 @@ select { font-family: var(--font-ui); }
   .k .alt { display: none; }
   .calc.second .k .main, .k.shift .main { color: var(--op); }
 }
-@media (prefers-reduced-motion: reduce) { .k { transition: none; } }
 </style>
 </head>
 <body>
@@ -723,7 +722,7 @@ select { font-family: var(--font-ui); }
       b.className = "k " + (s.c || "");
       if (s.id) b.id = s.id;
       b.innerHTML = '<span class="main"></span><span class="alt"></span>';
-      b._spec = s;
+      b._spec = s; b._main = b.firstChild; b._alt = b.lastChild;
       el.append(b); keys.push(b);
     }
   }
@@ -741,18 +740,25 @@ select { font-family: var(--font-ui); }
     const { mode, dec } = state.fmt;
     return mode === "auto" ? "NORM" : (mode === "fix" ? "FIX " : mode === "sci" ? "SCI " : "ENG ") + dec;
   }
+  let keysMode = "";
   function renderKeys() {
+    const mode = state.second + "|" + state.hyp;
+    if (mode === keysMode) return;   // las etiquetas solo cambian con 2nd o HYP
+    keysMode = mode;
     for (const b of keys) {
       const ks = keyState(b._spec);
-      b.querySelector(".main").textContent = ks.shown.l;
-      b.querySelector(".alt").textContent = ks.alt;
+      if (b._main.textContent !== ks.shown.l) { b._main.textContent = ks.shown.l; b.setAttribute("aria-label", ks.shown.l); }
+      if (b._alt.textContent !== ks.alt) b._alt.textContent = ks.alt;
       b.classList.toggle("shift", ks.shifted);
-      b.setAttribute("aria-label", ks.shown.l);
     }
     $("k2nd").classList.toggle("on", state.second);
     $("khyp").classList.toggle("on", state.hyp);
   }
+  let settingsMode = "";
   function renderSettings() {
+    const mode = state.angle + "|" + state.fmt.mode + "|" + state.fmt.dec;
+    if (mode === settingsMode) return;
+    settingsMode = mode;
     for (const b of $("segAngle").children) b.classList.toggle("on", b.dataset.v === state.angle);
     for (const b of $("segFmt").children) b.classList.toggle("on", b.dataset.v === state.fmt.mode);
     $("decVal").textContent = state.fmt.dec;
@@ -768,7 +774,7 @@ select { font-family: var(--font-ui); }
     exprEl.textContent = state.expr;
     if (open) { const g = document.createElement("span"); g.className = "ghost"; g.textContent = ")".repeat(open); exprEl.append(g); }
     if (state.justEval && !state.expr && state.lastExpr) exprEl.textContent = state.lastExpr;
-    exprEl.scrollLeft = exprEl.scrollWidth;
+    if (exprEl.scrollWidth > exprEl.clientWidth) exprEl.scrollLeft = exprEl.scrollWidth;
 
     outEl.className = "out";
     if (error) { outEl.classList.add("err"); outEl.textContent = error; }
@@ -781,7 +787,7 @@ select { font-family: var(--font-ui); }
       }
       outEl.classList.add("preview"); outEl.textContent = pv || " ";
     }
-    outEl.scrollLeft = outEl.scrollWidth;
+    if (outEl.scrollWidth > outEl.clientWidth) outEl.scrollLeft = outEl.scrollWidth;
 
     $("f2nd").classList.toggle("on", state.second);
     $("fhyp").classList.toggle("on", state.hyp);
@@ -1124,7 +1130,20 @@ select { font-family: var(--font-ui); }
   buildPad($("padSci"), SCI);
   buildPad($("padNum"), NUM);
   for (const pad of [$("padSci"), $("padNum")]) {
-    pad.addEventListener("click", (ev) => { const b = ev.target.closest(".k"); if (b) press(b); });
+    // Responde en cuanto el dedo toca la tecla; cada dedo cuenta aunque se pulse muy rápido
+    pad.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return;
+      const b = ev.target.closest(".k"); if (!b) return;
+      ev.preventDefault();               // evita el foco y el retraso del "click"
+      b.classList.add("pressed");
+      press(b);
+    });
+    const release = (ev) => { const b = ev.target.closest && ev.target.closest(".k"); if (b) b.classList.remove("pressed"); };
+    pad.addEventListener("pointerup", release);
+    pad.addEventListener("pointercancel", release);
+    pad.addEventListener("pointerleave", (ev) => { for (const b of pad.querySelectorAll(".k.pressed")) b.classList.remove("pressed"); });
+    // Teclado físico o lector de pantalla (click sin puntero)
+    pad.addEventListener("click", (ev) => { if (ev.detail !== 0) return; const b = ev.target.closest(".k"); if (b) press(b); });
   }
   $("segAngle").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) setAngle(b.dataset.v); });
   $("segFmt").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) setFmt(b.dataset.v); });
