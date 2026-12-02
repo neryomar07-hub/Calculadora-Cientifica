@@ -9,3 +9,8 @@ local.properties
 .cxx
 *.apk
 *.aab
+# Llave de firma: nunca se sube al repositorio
+keystore/
+keystore.properties
+*.jks
+*.keystore
