@@ -1,12 +1,17 @@
 package com.calculadora.cientifica
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -19,47 +24,41 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewFeature
-import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import java.lang.ref.WeakReference
 
 /**
  * "Caja" de la app: muestra la calculadora (index.html) a pantalla completa y la mantiene actualizada.
  *
- * Actualización automática: al abrir la app se descarga en segundo plano la última versión de
- * index.html desde GitHub. Si es distinta y válida, se guarda en el almacenamiento interno y la
- * página muestra un aviso para aplicarla. Sin internet se usa la última versión guardada o, si no
- * hay ninguna, la que viene dentro del APK.
+ * Actualizaciones: se buscan al abrir la app, al volver a ella, con el botón "Buscar actualizaciones"
+ * de Ajustes y cada pocas horas en segundo plano (UpdateWorker, que avisa con una notificación).
+ * La versión descargada se guarda en el almacenamiento interno; sin internet se usa la última
+ * guardada o, si no hay ninguna, la que viene dentro del APK.
  */
 class MainActivity : Activity() {
 
     companion object {
-        /** Versión de esta "caja". Una página que pida una caja más nueva (meta cs10-min-shell) no se instala. */
-        const val SHELL_VERSION = 1
-
         /** Dirección interna fija: así el historial y los ajustes guardados se conservan entre versiones. */
         const val APP_URL = "https://appassets.androidplatform.net/app/index.html"
 
-        /** Archivo publicado en el repositorio (debe ser público). */
-        const val UPDATE_URL =
-            "https://raw.githubusercontent.com/neryomar07-hub/Calculadora-Cientifica/main/app/src/main/assets/index.html"
+        /** Pantalla abierta en este momento (la usa UpdateWorker para avisar dentro de la app). */
+        @Volatile var visible: WeakReference<MainActivity>? = null
 
-        private const val MAX_BYTES = 5 * 1024 * 1024
+        private const val RESUME_CHECK_MS = 5 * 60 * 1000L
+        private const val REQ_NOTIFICATIONS = 1
     }
 
     private lateinit var root: FrameLayout
     private lateinit var web: WebView
 
-    private val webDir by lazy { File(filesDir, "web") }
-    private val liveFile get() = File(webDir, "index.html")
-    private val stampFile get() = File(webDir, "base.txt")
-
     @Volatile private var servingDownloaded = false
-    private var updateChecked = false
+    private var pageReady = false
+    private var checking = false
+    private var pendingUpdate = false
+    private var lastCheck = 0L
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -68,7 +67,9 @@ class MainActivity : Activity() {
         // (barra de estado, navegación, muesca o cámara), en vertical, horizontal o pantalla dividida.
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
-        discardDownloadIfApkChanged()
+        Updater.discardIfApkChanged(this)
+        UpdateWorker.schedule(this)
+        askNotificationPermissionOnce()
 
         // Sirve index.html desde la versión descargada (si existe) o desde el APK, siempre en la misma dirección
         val loader = WebViewAssetLoader.Builder()
@@ -86,6 +87,8 @@ class MainActivity : Activity() {
             settings.allowContentAccess = false
             settings.textZoom = 100                // el tamaño de fuente del sistema no descuadra el teclado
             settings.setSupportZoom(false)
+            // Único puente con la página: pedir una búsqueda de actualizaciones
+            addJavascriptInterface(Bridge(), "CS10App")
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                     loader.shouldInterceptRequest(request.url)
@@ -95,11 +98,12 @@ class MainActivity : Activity() {
                     // no arranca, se borra y se vuelve a la versión incluida en el APK.
                     view.evaluateJavascript("window.__cs10ok === true") { ok ->
                         if (ok != "true" && servingDownloaded) {
-                            liveFile.delete()
-                            stampFile.delete()
+                            Updater.discardDownload(this@MainActivity)
                             view.reload()
                         } else {
-                            checkForUpdate()
+                            pageReady = true
+                            pendingUpdate = false   // lo que se acaba de cargar ya es lo más nuevo descargado
+                            runUpdateCheck(manual = false)
                         }
                     }
                 }
@@ -124,8 +128,21 @@ class MainActivity : Activity() {
         else web.loadUrl(APP_URL)
     }
 
+    override fun onResume() {
+        super.onResume()
+        visible = WeakReference(this)
+        Notifier.cancel(this)
+        // Al volver a la app también se revisa (como mucho una vez cada 5 minutos)
+        if (pageReady && SystemClock.elapsedRealtime() - lastCheck > RESUME_CHECK_MS) runUpdateCheck(manual = false)
+    }
+
+    override fun onPause() {
+        if (visible?.get() === this) visible = null
+        super.onPause()
+    }
+
     private fun pageResponse(): WebResourceResponse {
-        val file = liveFile
+        val file = Updater.liveFile(this)
         val stream: InputStream = if (file.isFile) {
             servingDownloaded = true
             FileInputStream(file)
@@ -138,64 +155,59 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Marca del APK instalado: cambia cada vez que se instala una versión nueva desde Android Studio. */
-    private fun apkStamp(): String =
-        packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
-
-    /** Si se instaló un APK nuevo, su index.html manda: se descarta la versión descargada antes. */
-    private fun discardDownloadIfApkChanged() {
-        if (liveFile.isFile && (!stampFile.isFile || stampFile.readText() != apkStamp())) {
-            liveFile.delete()
-            stampFile.delete()
-        }
-    }
-
-    /** Busca una versión nueva de la calculadora una vez por cada vez que se abre la app. */
-    private fun checkForUpdate() {
-        if (updateChecked) return
-        updateChecked = true
+    /** Busca una versión nueva. Con manual = true informa a la página del resultado. */
+    private fun runUpdateCheck(manual: Boolean) {
+        if (manual) jsStatus("buscando")
+        if (manual && pendingUpdate) { showUpdateBanner(); jsStatus("nueva"); return }
+        if (checking) return
+        checking = true
         Thread {
-            try {
-                val conn = (URL(UPDATE_URL).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10_000
-                    readTimeout = 15_000
-                    useCaches = false
+            val outcome = Updater.check(applicationContext)
+            runOnUiThread {
+                checking = false
+                lastCheck = SystemClock.elapsedRealtime()
+                when (outcome) {
+                    Updater.Outcome.UPDATED -> { onUpdateDownloaded(); if (manual) jsStatus("nueva") }
+                    Updater.Outcome.UP_TO_DATE -> if (manual) jsStatus("al-dia")
+                    Updater.Outcome.FAILED -> if (manual) jsStatus("error")
                 }
-                try {
-                    if (conn.responseCode != HttpURLConnection.HTTP_OK) return@Thread
-                    val bytes = conn.inputStream.use { input ->
-                        val data = input.readBytes()
-                        if (data.size > MAX_BYTES) return@Thread
-                        data
-                    }
-                    val text = String(bytes, Charsets.UTF_8)
-                    // Solo se acepta una página completa de esta calculadora
-                    if (!text.contains("<title>Calculadora CS-10</title>") || !text.trimEnd().endsWith("</html>")) return@Thread
-                    val minShell = Regex("""<meta name="cs10-min-shell" content="(\d+)">""")
-                        .find(text)?.groupValues?.get(1)?.toIntOrNull() ?: 1
-                    if (minShell > SHELL_VERSION) return@Thread   // necesita una "caja" nueva: se instala desde la PC
-
-                    val current = if (liveFile.isFile) liveFile.readBytes() else assets.open("index.html").use { it.readBytes() }
-                    if (current.contentEquals(bytes)) return@Thread
-
-                    webDir.mkdirs()
-                    val tmp = File(webDir, "index.tmp")
-                    tmp.writeBytes(bytes)
-                    if (!tmp.renameTo(liveFile)) {
-                        liveFile.delete()
-                        if (!tmp.renameTo(liveFile)) return@Thread
-                    }
-                    stampFile.writeText(apkStamp())
-                    runOnUiThread {
-                        web.evaluateJavascript("window.cs10UpdateReady && window.cs10UpdateReady()", null)
-                    }
-                } finally {
-                    conn.disconnect()
-                }
-            } catch (_: Exception) {
-                // Sin internet o GitHub no responde: se sigue con la versión actual
             }
         }.start()
+    }
+
+    /** Hay una versión nueva descargada: se muestra el aviso "Actualizar" en la página. */
+    fun onUpdateDownloaded() {
+        pendingUpdate = true
+        showUpdateBanner()
+    }
+
+    private fun showUpdateBanner() {
+        web.evaluateJavascript("window.cs10UpdateReady && window.cs10UpdateReady()", null)
+    }
+
+    private fun jsStatus(status: String) {
+        web.evaluateJavascript("window.cs10UpdateStatus && window.cs10UpdateStatus('$status')", null)
+    }
+
+    /** Métodos que la página puede llamar (window.CS10App). */
+    inner class Bridge {   // pública: la WebView solo puede llamar a métodos de clases públicas
+        @JavascriptInterface
+        fun checkNow() {
+            runOnUiThread { runUpdateCheck(manual = true) }
+        }
+
+        @JavascriptInterface
+        fun shellVersion(): Int = Updater.SHELL_VERSION
+    }
+
+    /** Android 13 o superior: pide permiso para mostrar notificaciones (solo la primera vez). */
+    private fun askNotificationPermissionOnce() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("cs10", MODE_PRIVATE)
+        if (prefs.getBoolean("pidioNotificaciones", false)) return
+        prefs.edit().putBoolean("pidioNotificaciones", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
     }
 
     // El manifiesto maneja uiMode, así que al cambiar entre modo claro y oscuro no se recrea la Activity

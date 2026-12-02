@@ -341,6 +341,12 @@ select { font-family: var(--font-ui); }
 }
 /* Versión de la calculadora (en Ajustes) */
 .ver { margin-left: auto; font-size: 12px; color: var(--muted); letter-spacing: .03em; }
+/* Botón "Buscar actualizaciones" (solo dentro de la app instalada) */
+.updcheck {
+  appearance: none; border: 0; cursor: pointer; background: var(--key-fn); color: var(--key-ink);
+  font: 500 14px var(--font-ui); padding: 7px 12px; border-radius: 10px;
+}
+.updmsg { font-size: 13px; color: var(--muted); }
 /* Aviso de actualización disponible */
 .update {
   position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
@@ -381,7 +387,11 @@ select { font-family: var(--font-ui); }
         <div class="grp"><span class="lbl">Decimales</span>
           <div class="step" id="decStep"><button id="decMinus" aria-label="Menos decimales">−</button><select id="decSel" aria-label="Decimales"></select><button id="decPlus" aria-label="Más decimales">+</button></div>
         </div>
-        <span class="ver" id="appVer">Versión 1.1</span>
+        <div class="grp updgrp" id="updGrp" hidden>
+          <button type="button" class="updcheck" id="updCheck">Buscar actualizaciones</button>
+          <span class="updmsg" id="updMsg" role="status"></span>
+        </div>
+        <span class="ver" id="appVer">Versión 1.2</span>
       </div>
     </div>
 
@@ -1689,6 +1699,18 @@ select { font-family: var(--font-ui); }
 
   // Actualización automática: la app avisa cuando descargó una versión nueva; al aplicarla se recarga.
   window.cs10UpdateReady = () => { $("updateBar").hidden = false; };
+  // Dentro de la app instalada (CS10App) se puede buscar una actualización a mano desde Ajustes
+  if (window.CS10App && typeof window.CS10App.checkNow === "function") {
+    $("updGrp").hidden = false;
+    let msgTimer = 0;
+    const MSG = { "buscando": "Buscando…", "nueva": "Hay una versión nueva", "al-dia": "Ya tienes la última versión", "error": "No se pudo conectar. Revisa tu internet." };
+    window.cs10UpdateStatus = (st) => {
+      $("updMsg").textContent = MSG[st] || "";
+      clearTimeout(msgTimer);
+      if (st !== "buscando") msgTimer = setTimeout(() => { $("updMsg").textContent = ""; }, 5000);
+    };
+    $("updCheck").addEventListener("click", () => window.CS10App.checkNow());
+  }
   $("updApply").addEventListener("click", () => { save(); location.reload(); });
   $("updLater").addEventListener("click", () => { $("updateBar").hidden = true; });
   window.__cs10ok = true;   // la página arrancó bien (si no, la app vuelve a la versión anterior)
