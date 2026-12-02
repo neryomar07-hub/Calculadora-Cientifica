@@ -339,6 +339,8 @@ select { font-family: var(--font-ui); }
   .num .k.op { font-size: clamp(30px, min(4.4vh, 6vw), 54px); }
   .num .k.eq { font-size: clamp(32px, min(4.8vh, 6.4vw), 58px); }
 }
+/* Versión de la calculadora (en Ajustes) */
+.ver { margin-left: auto; font-size: 12px; color: var(--muted); letter-spacing: .03em; }
 /* Aviso de actualización disponible */
 .update {
   position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
@@ -379,6 +381,7 @@ select { font-family: var(--font-ui); }
         <div class="grp"><span class="lbl">Decimales</span>
           <div class="step" id="decStep"><button id="decMinus" aria-label="Menos decimales">−</button><select id="decSel" aria-label="Decimales"></select><button id="decPlus" aria-label="Más decimales">+</button></div>
         </div>
+        <span class="ver" id="appVer">Versión 1.1</span>
       </div>
     </div>
 
