@@ -95,8 +95,12 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   appearance: none; border: 0; background: var(--key); color: var(--key-ink); cursor: pointer;
   width: 34px; height: 32px; border-radius: 9px; font-size: 18px; box-shadow: var(--shadow);
 }
-.step output { min-width: 34px; text-align: center; font-family: var(--font-display); font-size: 16px; font-weight: 500; }
-.step.dim output { color: var(--muted); }
+.step select {
+  appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: var(--key-ink);
+  font-family: var(--font-display); font-size: 16px; font-weight: 500; text-align: center; text-align-last: center;
+  padding: 0 6px; min-width: 44px; width: auto; cursor: pointer;
+}
+.step.dim select { color: var(--muted); }
 
 .view { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
 .view[hidden] { display: none !important; }
@@ -304,7 +308,7 @@ select { font-family: var(--font-ui); }
           <div class="seg" id="segFmt"><button data-v="auto">Auto</button><button data-v="fix">Fijo</button><button data-v="sci">Cient.</button><button data-v="eng">Ing.</button></div>
         </div>
         <div class="grp"><span class="lbl">Decimales</span>
-          <div class="step" id="decStep"><button id="decMinus" aria-label="Menos decimales">−</button><output id="decVal">2</output><button id="decPlus" aria-label="Más decimales">+</button></div>
+          <div class="step" id="decStep"><button id="decMinus" aria-label="Menos decimales">−</button><select id="decSel" aria-label="Decimales"></select><button id="decPlus" aria-label="Más decimales">+</button></div>
         </div>
       </div>
     </div>
@@ -394,7 +398,7 @@ select { font-family: var(--font-ui); }
 
   const state = {
     tab: "calc", expr: "", second: false, hyp: false,
-    angle: "DEG", fmt: { mode: "auto", dec: 2 },
+    angle: "DEG", fmt: { mode: "auto", dec: 2, autoMax: null },
     ans: 0, hasAns: false, mem: 0, justEval: false, view: "dec",
     history: [],
     cursor: 0, vars: {}, fracMode: "mixed", pair: null, histIdx: -1, lastShown: "",
@@ -419,16 +423,26 @@ select { font-family: var(--font-ui); }
     if (Math.abs(parseFloat(m)) >= 1000) { e += 3; m = (x / Math.pow(10, e)).toFixed(d); }
     return expStr(m, e);
   }
+  // Auto: hasta 12 dígitos y sin ceros de más; con máximo (autoMax), nunca más de esos decimales
   function fmtAuto(x) {
-    const ax = Math.abs(x);
+    const ax = Math.abs(x), mx = state.fmt.autoMax, capped = mx !== null && mx !== undefined;
     if (ax < 1e-15) return "0";
-    if (ax >= 1e12 || ax < 1e-9) {
-      let [m, e] = x.toExponential(9).split("e");
-      m = m.replace(/\.?0+$/, "");
+    // Números enormes, diminutos, o muy pequeños (< 0.001) que con el máximo se verían como 0: notación científica
+    if (ax >= 1e12 || ax < 1e-9 || (capped && ax < 1e-3 && ax < 0.5 * Math.pow(10, -mx))) {
+      let [m, e] = x.toExponential(capped ? Math.min(9, mx) : 9).split("e");
+      if (m.includes(".")) m = m.replace(/\.?0+$/, "");
       return expStr(m, parseInt(e, 10));
     }
-    let s = String(parseFloat(x.toPrecision(12)));
-    if (s.includes("e")) s = x.toFixed(12).replace(/\.?0+$/, "");
+    const v = parseFloat(x.toPrecision(12));
+    let s;
+    if (capped) {
+      s = v.toFixed(mx);
+      if (s.includes(".")) s = s.replace(/\.?0+$/, "");
+      if (s === "-0") s = "0";
+    } else {
+      s = String(v);
+      if (s.includes("e")) s = x.toFixed(12).replace(/\.?0+$/, "");
+    }
     return group(s);
   }
   function fmt(x) {
@@ -455,7 +469,8 @@ select { font-family: var(--font-ui); }
       const e = Math.floor(Math.log10(Math.abs(x)) / 3) * 3;
       return Number((x / Math.pow(10, e)).toFixed(dec)) * Math.pow(10, e);
     }
-    return Number(x.toPrecision(10));
+    const mx = state.fmt.autoMax;
+    return mx === null || mx === undefined ? Number(x.toPrecision(10)) : Number(parseFloat(x.toPrecision(12)).toFixed(mx));
   }
   function fracParts(x) {
     if (!isFinite(x) || Number.isInteger(x)) return null;
@@ -840,7 +855,7 @@ select { font-family: var(--font-ui); }
   const calcEl = $("calc"), exprEl = $("expr"), outEl = $("out");
   function fmtLabel() {
     const { mode, dec } = state.fmt;
-    return mode === "auto" ? "NORM" : (mode === "fix" ? "FIX " : mode === "sci" ? "SCI " : "ENG ") + dec;
+    return mode === "auto" ? (state.fmt.autoMax === null ? "NORM" : "NORM ≤" + state.fmt.autoMax) : (mode === "fix" ? "FIX " : mode === "sci" ? "SCI " : "ENG ") + dec;
   }
   let keysMode = "";
   function renderKeys() {
@@ -858,13 +873,15 @@ select { font-family: var(--font-ui); }
   }
   let settingsMode = "";
   function renderSettings() {
-    const mode = state.angle + "|" + state.fmt.mode + "|" + state.fmt.dec;
+    const mode = state.angle + "|" + state.fmt.mode + "|" + state.fmt.dec + "|" + state.fmt.autoMax;
     if (mode === settingsMode) return;
     settingsMode = mode;
     for (const b of $("segAngle").children) b.classList.toggle("on", b.dataset.v === state.angle);
     for (const b of $("segFmt").children) b.classList.toggle("on", b.dataset.v === state.fmt.mode);
-    $("decVal").textContent = state.fmt.dec;
-    $("decStep").classList.toggle("dim", state.fmt.mode === "auto");
+    const auto = state.fmt.mode === "auto", sel = $("decSel");
+    sel.options[0].hidden = !auto;   // "Todos" (sin límite) solo existe en Auto
+    sel.value = auto ? (state.fmt.autoMax === null ? "" : String(state.fmt.autoMax)) : String(state.fmt.dec);
+    $("decStep").classList.toggle("dim", auto && state.fmt.autoMax === null);
   }
   function pairText(pr) { return pr.labels.map((l, i) => l + " = " + fmt(pr.values[i])).join("    "); }
   function resultText() {
@@ -1150,8 +1167,18 @@ select { font-family: var(--font-ui); }
     save(); renderAll();
   }
   function stepDec(d) {
-    if (state.fmt.mode === "auto") { state.fmt.mode = "fix"; }
-    else state.fmt.dec = Math.min(10, Math.max(0, state.fmt.dec + d));
+    if (state.fmt.mode === "auto") {
+      // Orden en Auto: 0, 1, … 10, Todos
+      let m = state.fmt.autoMax;
+      if (m === null) { if (d < 0) m = 10; }
+      else { m += d; if (m > 10) m = null; else if (m < 0) m = 0; }
+      state.fmt.autoMax = m;
+    } else state.fmt.dec = Math.min(10, Math.max(0, state.fmt.dec + d));
+    save(); renderAll();
+  }
+  function pickDec(v) {
+    if (state.fmt.mode === "auto") state.fmt.autoMax = v === "" ? null : Number(v);
+    else state.fmt.dec = Number(v);
     save(); renderAll();
   }
 
@@ -1468,6 +1495,12 @@ select { font-family: var(--font-ui); }
   $("segFmt").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) setFmt(b.dataset.v); });
   $("decMinus").addEventListener("click", () => stepDec(-1));
   $("decPlus").addEventListener("click", () => stepDec(1));
+  {
+    const sel = $("decSel");
+    sel.append(new Option("Todos", ""));
+    for (let i = 0; i <= 10; i++) sel.append(new Option(String(i), String(i)));
+    sel.addEventListener("change", (e) => pickDec(e.target.value));
+  }
   document.querySelector(".tabs").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) setTab(b.dataset.tab); });
   $("clearHist").addEventListener("click", () => { state.history = []; renderHistory(); save(); });
   // Diseño compacto: ajustes e historial se abren con botones
@@ -1538,7 +1571,10 @@ select { font-family: var(--font-ui); }
     // Compatible con la versión 1.0, que guardaba { history, deg, ans, hasAns }
     if (Array.isArray(saved.history)) state.history = saved.history;
     state.angle = ["DEG", "RAD", "GRA"].includes(saved.angle) ? saved.angle : saved.deg === false ? "RAD" : "DEG";
-    if (saved.fmt && ["auto", "fix", "sci", "eng"].includes(saved.fmt.mode)) state.fmt = { mode: saved.fmt.mode, dec: Math.min(10, Math.max(0, Number(saved.fmt.dec) || 0)) };
+    if (saved.fmt && ["auto", "fix", "sci", "eng"].includes(saved.fmt.mode)) state.fmt = {
+      mode: saved.fmt.mode, dec: Math.min(10, Math.max(0, Number(saved.fmt.dec) || 0)),
+      autoMax: Number.isInteger(saved.fmt.autoMax) && saved.fmt.autoMax >= 0 && saved.fmt.autoMax <= 10 ? saved.fmt.autoMax : null,
+    };
     state.ans = Number(saved.ans) || 0; state.hasAns = !!saved.hasAns;
     state.mem = Number(saved.mem) || 0;
     if (saved.stats) state.stats = Object.assign(state.stats, saved.stats);
