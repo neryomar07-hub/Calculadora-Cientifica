@@ -390,7 +390,7 @@ select { font-family: var(--font-ui); }
   "use strict";
   const $ = (id) => document.getElementById(id);
   const STORE = "cs10";
-  const MINUS = "−", NNBSP = " ";
+  const MINUS = "−", NNBSP = " ", THOUSANDS = ",";   // separador de miles como en Casio: 390,625
 
   const state = {
     tab: "calc", expr: "", second: false, hyp: false,
@@ -407,7 +407,7 @@ select { font-family: var(--font-ui); }
   function group(s) {
     const neg = s[0] === "-"; if (neg) s = s.slice(1);
     let [i, d] = s.split(".");
-    i = i.replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
+    i = i.replace(/\B(?=(\d{3})+(?!\d))/g, THOUSANDS);
     return (neg ? MINUS : "") + i + (d !== undefined ? "." + d : "");
   }
   const expStr = (m, e) => group(m) + "E" + String(e).replace("-", MINUS);
@@ -1403,7 +1403,7 @@ select { font-family: var(--font-ui); }
 
   /* =================== Base-N =================== */
   function parseBase(str, b) {
-    str = str.trim().replace(/[\s_]/g, "");
+    str = str.trim().replace(/[\s_,]/g, "");
     if (!str) return null;
     let neg = false;
     if (str[0] === "-" || str[0] === "−") { neg = true; str = str.slice(1); }
@@ -1416,7 +1416,7 @@ select { font-family: var(--font-ui); }
   function showBase(v, b) {
     const neg = v < 0n; let s = (neg ? -v : v).toString(b).toUpperCase();
     if (b === 2) s = s.replace(/\B(?=(\d{4})+(?!\d))/g, " ");
-    if (b === 10) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, NNBSP);
+    if (b === 10) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, THOUSANDS);
     return (neg ? MINUS : "") + s;
   }
   function renderBase() {
@@ -1507,7 +1507,7 @@ select { font-family: var(--font-ui); }
   $("baseFrom").addEventListener("change", (e) => {
     // Convierte el número escrito a la nueva base para no perderlo
     const nb = Number(e.target.value);
-    try { const v = parseBase(state.base.v, state.base.from); if (v !== null) state.base.v = showBase(v, nb).replace(/[\s ]/g, "").replace(MINUS, "-"); } catch (_) { /* se deja como está */ }
+    try { const v = parseBase(state.base.v, state.base.from); if (v !== null) state.base.v = showBase(v, nb).replace(/[\s ,]/g, "").replace(MINUS, "-"); } catch (_) { /* se deja como está */ }
     state.base.from = nb; $("baseIn").value = state.base.v; renderBase(); save();
   });
 
