@@ -157,15 +157,15 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 /* ---------- Teclados ---------- */
 .pads { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 12px; }
 .sci, .num { display: grid; gap: clamp(6px, 1vh, 10px); min-height: 0; }
-.sci { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(40px, 1fr)); }
-.num { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(44px, 1fr)); }
+.sci { grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); }
+.num { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); }
 .k {
   appearance: none; border: 0; cursor: pointer;
   background: var(--key); color: var(--key-ink);
   font-size: clamp(18px, 3vh, 32px); font-weight: 500;
   border-radius: 14px; box-shadow: var(--shadow);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-width: 0; padding: 2px; line-height: 1;
+  min-width: 0; min-height: 0; overflow: hidden; padding: 2px; line-height: 1;
   user-select: none; -webkit-user-select: none; touch-action: manipulation;
   contain: layout paint;
 }
@@ -276,8 +276,6 @@ select { font-family: var(--font-ui); }
   .k .alt { font-size: 9px; }
   .k.op, .k.eq { font-size: 22px; }
   .sci, .num { gap: 5px; }
-  .sci { grid-template-rows: repeat(6, minmax(30px, 1fr)); }
-  .num { grid-template-rows: repeat(4, minmax(34px, 1fr)); }
   .pads { gap: 8px; }
   .tape {
     position: fixed; z-index: 20; left: 8px; right: 8px; bottom: 8px; max-height: 75%;
@@ -286,7 +284,7 @@ select { font-family: var(--font-ui); }
   .tape.open { display: flex; }
   .closeHist { display: inline-block; }
 }
-@media (max-width: 700px) and (orientation: portrait) {
+@media (max-width: 700px) and (max-aspect-ratio: 4/5) {
   .pads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 6fr) minmax(0, 4fr); }
 }
 @media (max-height: 560px) and (orientation: landscape) {
@@ -305,17 +303,17 @@ select { font-family: var(--font-ui); }
 .num { gap: clamp(7px, 1.1vh, 11px); }
 .num .k { font-size: clamp(24px, min(4.6vh, 3.6vw), 50px); border-radius: 16px; }
 .num .k.fn { font-size: clamp(17px, min(2.9vh, 2.3vw), 30px); }
-.num .k.op { font-size: clamp(28px, 4.6vh, 48px); }
-.num .k.eq { font-size: clamp(30px, 5vh, 52px); }
+.num .k.op { font-size: clamp(24px, min(4.6vh, 3.6vw), 48px); }
+.num .k.eq { font-size: clamp(26px, min(5vh, 3.9vw), 52px); }
 .expr { font-size: clamp(20px, 3.6vh, 38px); }
-.out { font-size: clamp(38px, 7.8vh, 84px); }
-.out.preview { font-size: clamp(28px, 5.6vh, 62px); }
+.out { font-size: clamp(30px, min(7.8vh, 6.5vw), 84px); }
+.out.preview { font-size: clamp(24px, min(5.6vh, 4.8vw), 62px); }
 .out.err { font-size: clamp(20px, 3.2vh, 34px); }
 @media (max-width: 700px), (max-height: 560px) {
-  .k.fn { font-size: 17px; }
-  .k .alt { font-size: 10.5px; }
+  .k.fn { font-size: clamp(11px, min(4.3vh, 2.7vw), 17px); }     /* se ajusta al tamaño real de las teclas */
+  .k .alt { font-size: clamp(8px, min(2.6vh, 1.7vw), 10.5px); }
   .k.long .main { font-size: .9em; }
-  .k.xlong .main { font-size: .8em; }
+  .k.xlong .main { font-size: .72em; }
   .sci { gap: 6px; }
   .num .k { font-size: 27px; }
   .num .k.fn { font-size: 17px; }
@@ -325,11 +323,13 @@ select { font-family: var(--font-ui); }
   .out.preview { font-size: clamp(24px, 7vw, 36px); }
   .out.err { font-size: 17px; }
 }
-@media (max-width: 700px) and (orientation: portrait) {
+@media (max-width: 700px) and (max-aspect-ratio: 4/5) {
   .pads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .k.fn { font-size: clamp(12px, min(2.4vh, 4.6vw), 17px); }
+  .k .alt { font-size: clamp(8px, min(1.5vh, 2.8vw), 10.5px); }
 }
-/* Tablet en vertical: funciones arriba a todo el ancho y números abajo, con letra grande */
-@media (orientation: portrait) and (min-width: 701px) {
+/* Pantallas altas (tablet en vertical): funciones arriba a todo el ancho y números abajo, con letra grande */
+@media (min-width: 701px) and (max-aspect-ratio: 19/20) {
   .pads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
   .k.fn { font-size: clamp(18px, min(2.6vh, 3.6vw), 32px); }
   .k .alt { font-size: clamp(11px, min(1.4vh, 1.9vw), 17px); }
