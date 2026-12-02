@@ -67,7 +67,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .app {
   height: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(250px, 330px);
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -207,8 +207,10 @@ select { font-family: var(--font-ui); }
 /* ---------- Historial ---------- */
 .tape {
   background: var(--body); border: 1px solid var(--body-edge); border-radius: 22px;
-  padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0;
+  padding: 14px 14px 10px; display: none; flex-direction: column; gap: 8px; min-height: 0; min-width: 0;
 }
+.tape.open { display: flex; }
+.app.hist-open { grid-template-columns: minmax(0, 1fr) minmax(250px, 330px); }
 .tape h2 {
   margin: 0; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600;
   display: flex; justify-content: space-between; align-items: center;
@@ -227,17 +229,24 @@ select { font-family: var(--font-ui); }
 .hist .tag { font-family: var(--font-ui); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--op); }
 .empty { color: var(--muted); font-size: 14px; line-height: 1.5; padding: 8px 2px; }
 
-@media (orientation: portrait) {
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(120px, 24vh); }
+/* En vertical y en pantallas compactas el historial se abre como panel flotante sobre la calculadora */
+@media (orientation: portrait), (max-width: 700px), (max-height: 560px) {
+  .app.hist-open { grid-template-columns: minmax(0, 1fr); }
+  .tape {
+    position: fixed; z-index: 20; left: 12px; right: 12px; bottom: 12px; max-height: 70%;
+    box-shadow: 0 8px 30px rgba(0,0,0,.25);
+  }
 }
 /* ---------- Pantallas compactas: teléfonos (vertical u horizontal) y ventanas pequeñas ---------- */
-.tools { display: none; gap: 6px; }
+.tools { display: flex; gap: 6px; flex: none; }
+.settings { display: none; }
+.calc.show-set .settings { display: flex; flex-basis: 100%; }
 .tools button {
   appearance: none; border: 0; cursor: pointer; background: var(--key-fn); color: var(--key-ink);
   font-size: 14px; font-weight: 500; padding: 7px 12px; border-radius: 10px;
 }
 .tools button[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); }
-.closeHist { display: none; }
+.closeHist { display: inline-block; }
 .sh { display: none; }
 @media (max-width: 480px) {
   .lg { display: none; }
@@ -318,6 +327,16 @@ select { font-family: var(--font-ui); }
 }
 @media (max-width: 700px) and (orientation: portrait) {
   .pads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+}
+/* Tablet en vertical: funciones arriba a todo el ancho y números abajo, con letra grande */
+@media (orientation: portrait) and (min-width: 701px) {
+  .pads { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  .k.fn { font-size: clamp(18px, min(2.6vh, 3.6vw), 32px); }
+  .k .alt { font-size: clamp(11px, min(1.4vh, 1.9vw), 17px); }
+  .num .k { font-size: clamp(28px, min(4.4vh, 6vw), 56px); }
+  .num .k.fn { font-size: clamp(20px, min(2.8vh, 3.8vw), 34px); }
+  .num .k.op { font-size: clamp(30px, min(4.4vh, 6vw), 54px); }
+  .num .k.eq { font-size: clamp(32px, min(4.8vh, 6.4vw), 58px); }
 }
 </style>
 </head>
@@ -436,7 +455,7 @@ select { font-family: var(--font-ui); }
     angle: "DEG", fmt: { mode: "auto", dec: 2, autoMax: null },
     ans: 0, hasAns: false, mem: 0, justEval: false, view: "dec",
     history: [],
-    cursor: 0, vars: {}, fracMode: "mixed", pair: null, histIdx: -1, lastShown: "",
+    ui: { set: false, hist: false }, cursor: 0, vars: {}, fracMode: "mixed", pair: null, histIdx: -1, lastShown: "",
     stats: { x: "", y: "", f: "", reg: "lin", ex: "", ey: "" },
     eq: { type: "q2", vals: {} },
     base: { v: "255", from: 10 },
@@ -1028,7 +1047,7 @@ select { font-family: var(--font-ui); }
       localStorage.setItem(STORE, JSON.stringify({
         history: state.history, angle: state.angle, deg: state.angle === "DEG", fmt: state.fmt,
         ans: state.ans, hasAns: state.hasAns, mem: state.mem, tab: state.tab,
-        stats: state.stats, eq: state.eq, base: state.base, vars: state.vars, fracMode: state.fracMode,
+        stats: state.stats, eq: state.eq, base: state.base, vars: state.vars, fracMode: state.fracMode, ui: state.ui,
       }));
     } catch (_) { /* sin almacenamiento disponible */ }
   }
@@ -1542,18 +1561,23 @@ select { font-family: var(--font-ui); }
   document.querySelector(".tabs").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) setTab(b.dataset.tab); });
   $("clearHist").addEventListener("click", () => { state.history = []; renderHistory(); save(); });
   // Diseño compacto: ajustes e historial se abren con botones
-  function toggleSettings(open) {
+  // Ajustes e historial: ocultos por defecto; se abren con sus botones y se recuerda la elección
+  const floatingHist = window.matchMedia("(orientation: portrait), (max-width: 700px), (max-height: 560px)");
+  function toggleSettings(open, keep) {
     const on = open ?? !calcEl.classList.contains("show-set");
     calcEl.classList.toggle("show-set", on); $("btnSet").setAttribute("aria-expanded", String(on));
+    if (!keep) { state.ui.set = on; save(); }
   }
-  function toggleHistory(open) {
+  function toggleHistory(open, keep) {
     const tape = document.querySelector(".tape"), on = open ?? !tape.classList.contains("open");
-    tape.classList.toggle("open", on); $("btnHist").setAttribute("aria-expanded", String(on));
+    tape.classList.toggle("open", on); document.querySelector(".app").classList.toggle("hist-open", on);
+    $("btnHist").setAttribute("aria-expanded", String(on));
+    if (!keep) { state.ui.hist = on; save(); }
   }
   $("btnSet").addEventListener("click", () => toggleSettings());
   $("btnHist").addEventListener("click", () => toggleHistory());
   $("closeHist").addEventListener("click", () => toggleHistory(false));
-  histEl.addEventListener("click", (ev) => { if (ev.target.closest("button")) toggleHistory(false); });
+  histEl.addEventListener("click", (ev) => { if (ev.target.closest("button") && floatingHist.matches) toggleHistory(false, true); });
   $("statX").addEventListener("input", (e) => { state.stats.x = e.target.value; state.stats.sample = false; renderStats(); save(); });
   $("statY").addEventListener("input", (e) => { state.stats.y = e.target.value; state.stats.sample = false; renderStats(); save(); });
   $("statF").addEventListener("input", (e) => { state.stats.f = e.target.value; state.stats.sample = false; renderStats(); save(); });
@@ -1618,6 +1642,7 @@ select { font-family: var(--font-ui); }
     if (saved.stats) state.stats = Object.assign(state.stats, saved.stats);
     if (saved.vars && typeof saved.vars === "object") for (const v of VARS) if (isFinite(Number(saved.vars[v]))) state.vars[v] = Number(saved.vars[v]);
     if (saved.fracMode === "improper") state.fracMode = "improper";
+    if (saved.ui) state.ui = { set: !!saved.ui.set, hist: !!saved.ui.hist };
     if (saved.eq && EQ[saved.eq.type]) state.eq = saved.eq;
     if (saved.base) state.base = saved.base;
     if (["calc", "stats", "eq", "base"].includes(saved.tab)) state.tab = saved.tab;
@@ -1634,6 +1659,8 @@ select { font-family: var(--font-ui); }
   }
   if (!saved) { state.expr = "2π×√(3)÷4"; state.cursor = state.expr.length; }
   setTab(state.tab);
+  toggleSettings(state.ui.set, true);
+  toggleHistory(state.ui.hist && !floatingHist.matches, true);   // el panel flotante no se abre solo al iniciar
   renderAll();
 })();
 </script>
